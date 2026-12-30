@@ -33,7 +33,7 @@ import java.util.function.IntConsumer;
  * One view that draws only what is on screen keeps this light on a stick with little memory.
  */
 final class HomeView extends View {
-  private static final int W = 1920, H = 1080, SIDE = Space.EDGE, HEAD = 160, GAP = Space.L, APP = 340, APP_H = 192, LEAD = APP + Space.XL;
+  private static final int W = 1920, H = 1080, SIDE = Space.EDGE, HEAD = 160, APP = 340, APP_H = 192, LEAD = APP + Space.XXL;
   private static final int BAR = 144, BAR_H = 81;      // ten across
   private static final int LABEL = 48 + Space.M, NAME = Space.S + 40, PANEL = 768;    // a row's heading, a card's name, the side panel
   private static final int LIGHT_INK = 0xFFF4F6F7, DARK_INK = 0xFF16191B;
@@ -56,6 +56,8 @@ final class HomeView extends View {
     boolean isAcross() { return isMore() || isBar(); }   // its apps move left and right
     int height() { return isTop() ? h : isBar() ? h + Space.S : (label == null ? 0 : LABEL) + h + NAME + (isMore() ? more : Math.max(LINE, more + (subs ? 32 : 0))); }
     int lead() { return app == null ? 0 : 1; }
+    int gap() { return isBar() ? Space.L : Space.XL; }     // room for the selected one to grow
+    int step() { return w + gap(); }
   }
   private static final class Item {
     String id;            // the app, in App rows
@@ -92,7 +94,10 @@ final class HomeView extends View {
   final TextPaint text = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
   private final Typeface regular = Old.weight(400);
   final Typeface medium = Old.weight(500), semi = Old.weight(600), bold = Old.weight(700);
-  private final Drawable up, lens, sliders, gear, house, moon, sun;
+  private final Drawable up;
+  private final Motion motion = new Motion();
+  private int topOn = -1;          // the top button that was selected in the last frame
+  private boolean wasDark;
   int bg, ink, soft, pill;
   private int note;          // quieter still, for the notes in the side panel
   private int line, veil, panelVeil;
@@ -116,12 +121,6 @@ final class HomeView extends View {
     edge.setStyle(Paint.Style.STROKE);
     edge.setStrokeWidth(2);
     up = act.getDrawable(R.drawable.ic_up).mutate();
-    lens = act.getDrawable(R.drawable.ic_lens).mutate();
-    sliders = act.getDrawable(R.drawable.ic_sliders).mutate();
-    gear = act.getDrawable(R.drawable.ic_gear).mutate();
-    house = act.getDrawable(R.drawable.ic_house).mutate();
-    moon = act.getDrawable(R.drawable.ic_moon).mutate();
-    sun = act.getDrawable(R.drawable.ic_sun).mutate();
     sounds = new Sounds(act.getApplicationContext(), store);
     search = new Search(this, act, store);
     colors();
@@ -160,7 +159,6 @@ final class HomeView extends View {
     if (!bar.cells.isEmpty()) next.add(bar);
     if (!store.recents.isEmpty()) {
       Row w = new Row("recent", "Recently watched", null);
-      w.w = 400; w.h = 225;
       for (Store.Recent x : store.recents) w.cells.add(new Cell(x.app, x.show, true, false));
       next.add(w);
     }
@@ -182,8 +180,11 @@ final class HomeView extends View {
     next.add(last);
 
     int y = HEAD - Space.XL + Space.M;
+    boolean cards = false;      // whether the row above has names, which move down when selected and need the room
     for (Row w : next) {
-      y += w.label == null ? Space.L : Space.XL;
+      // Close under the small apps, so the third row's top shows at the bottom of the screen and it's clear there's more
+      y += cards ? (w.label == null ? Space.XL : Space.XXL) : w.label == null || y > HEAD ? Space.L : Space.XL;
+      cards = !w.isBar();
       w.top = y;
       if (!w.isTop() && !w.isBar()) for (Cell k : w.cells) { k.sub = sub(k, w.w); w.subs |= k.sub != null; k.name = name(k.show != null ? k.show.title : k.app.name, w.w); w.more = Math.max(w.more, more(k.name)); }
       y += w.height();
@@ -339,18 +340,18 @@ final class HomeView extends View {
     int best = 0;
     for (int j = 1; j < w.cells.size(); j++) if (Math.abs(left(w, j) - across) < Math.abs(left(w, best) - across)) best = j;
     w.col = best;
-    if (Math.abs(left(w, best) - across) > w.w + GAP) across = left(w, best);
+    if (Math.abs(left(w, best) - across) > w.step()) across = left(w, best);
     landed = w.id; landedCol = best;
   }
 
   /** Where a card's left edge is once its row has stopped sliding. */
-  private static float left(Row w, int j) { return j < w.lead() ? SIDE : SIDE + w.lead() * LEAD + (j - w.lead()) * (w.w + GAP) - w.scroll; }
+  private static float left(Row w, int j) { return j < w.lead() ? SIDE : SIDE + w.lead() * LEAD + (j - w.lead()) * w.step() - w.scroll; }
 
   /** Slides a row only as far as it takes to show the selected card and its neighbours. */
   private static void settle(Row w) {
-    int lead = w.lead(), step = w.w + GAP, at = w.col - lead;
-    float room = W - 2 * SIDE - lead * LEAD, total = (w.cells.size() - lead) * step - GAP;
-    float least = (at + 2) * step - GAP - room, most = (at - 1) * step;
+    int lead = w.lead(), step = w.step(), at = w.col - lead;
+    float room = W - 2 * SIDE - lead * LEAD, total = (w.cells.size() - lead) * step - w.gap();
+    float least = (at + 2) * step - w.gap() - room, most = (at - 1) * step;
     w.scroll = Math.max(0, Math.min(Math.max(least, Math.min(most, w.scroll)), total - room));
   }
 
@@ -628,7 +629,7 @@ final class HomeView extends View {
 
   @Override protected void onDraw(Canvas c) {
     Speed.drew();
-    glow = 1;
+    raised = 0;
     long now = SystemClock.uptimeMillis();
     dt = Math.min(48, now - frameAt);
     frameAt = now;
@@ -700,10 +701,10 @@ final class HomeView extends View {
     if (store.frosted && art != null) pictures.blurred(art);
     for (Row w : rows) {
       if (w.top + w.height() < pageY || w.top > pageY + H) continue;
-      int first = w.lead() + (int) (w.x / (w.w + GAP));
+      int first = w.lead() + (int) (w.x / w.step());
       for (int j = 0; j < w.cells.size(); j++) {
         Cell k = w.cells.get(j);
-        if (j >= w.lead() && (j < first || j > first + W / (w.w + GAP)) || k.choose) continue;
+        if (j >= w.lead() && (j < first || j > first + W / w.step()) || k.choose) continue;
         if (k.show == null) pictures.app(k.app); else pictures.card(k.show);
       }
     }
@@ -758,16 +759,17 @@ final class HomeView extends View {
     type(30, medium, soft, Paint.Align.LEFT);
     c.drawText(day, x, 103, text);
 
-    Drawable[] icons = {lens, sliders, gear, house, store.dark ? sun : moon};
     String[] names = topNames();
-    for (int i = 0; i < icons.length; i++) {
-      boolean on = r < 0 && panel == Panel.NONE && i == top;
-      float f = topLit[i] = lit(topLit[i], on), cx = W - SIDE - Space.ROUND / 2 - (icons.length - 1 - i) * (Space.ROUND + Space.S);
+    int now = r < 0 && panel == Panel.NONE ? top : -1;
+    boolean moves = ease < 1;      // not when the stick's animations are off
+    if (now != topOn) { motion.stop(); if (now >= 0 && moves) motion.play(now, frameAt); topOn = now; }
+    if (store.dark != wasDark) { wasDark = store.dark; if (now == Motion.THEME && moves) motion.theme(!wasDark, frameAt); }
+    for (int i = 0; i < names.length; i++) {
+      boolean on = i == now;
+      float f = topLit[i] = lit(topLit[i], on), cx = W - SIDE - Space.ROUND / 2 - (names.length - 1 - i) * (Space.ROUND + Space.S);
       fill.setColor(on ? ink : pill);
       c.drawCircle(cx, 80, Space.ROUND / 2f * (1 + .06f * f), fill);
-      icons[i].setTint(on ? bg : ink);
-      icons[i].setBounds((int) cx - 20, 60, (int) cx + 20, 100);
-      icons[i].draw(c);
+      if (motion.draw(c, i, store.dark, cx, 80, 40, on ? bg : ink, frameAt)) still = false;
       if (on) { type(28, semi, ink, Paint.Align.CENTER); c.drawText(names[i], cx, 148, text); }
     }
   }
@@ -794,15 +796,13 @@ final class HomeView extends View {
       return;
     }
     if (w.label != null) { type(36, semi, ink, Paint.Align.LEFT); c.drawText(w.label, SIDE, y + 36, text); y += LABEL; }
-    int lead = w.lead(), step = w.w + GAP;
+    int lead = w.lead(), step = w.step();
     settle(w);
     w.x = to(w.x, w.scroll, .5f);
     float left = SIDE + (lead == 1 ? LEAD : 0);
-    if (lead == 1) halo(c, w.cells.get(0).lit, SIDE, y, APP, APP_H);
     c.save();
     // Cards slide under the app's button. Until they do, the first card's shadow needs the room
     c.clipRect(lead == 1 && w.x > .5f ? left - Space.M : 0, y - 64, W, y + w.height() + 64);
-    if (store.dark) for (int j = lead; j < w.cells.size(); j++) halo(c, w.cells.get(j).lit, left + (j - lead) * step - w.x, y, w.w, w.h);
     // The selected card goes last, so its shadow falls on both neighbours
     for (int n = lead; n <= w.cells.size(); n++) {
       boolean on = n == w.cells.size();
@@ -817,55 +817,32 @@ final class HomeView extends View {
     if (lead == 1) app(c, w.cells.get(0), SIDE, y, APP, APP_H, focused && w.col == 0, moving && current ? "\u2191 \u2193" : null);
   }
 
-  // How bright the next picture is. A shadow hardly shows in dark mode, so there everything that isn't selected dims, and what is has a soft white glow
-  private float glow = 1;
+  // How selected the next picture is
+  private float raised;
+  private static final int RIM = 0x14;     // how strong the light edge is. 0x48, 0x30 and 0x20 were too much
 
-  /** Lifts whatever is selected off the screen: a little larger, over a heavy shadow, or a glow in dark mode. Leaves the canvas scaled and moved so 0,0 is the box's corner. */
+  /** Lifts whatever is selected off the screen: larger, over a heavy shadow, the same in light and dark mode. Leaves the canvas scaled and moved so 0,0 is the box's corner. */
   void lift(Canvas c, float f, float x, float y, float w, float h) {
-    glow = store.dark ? .75f + .25f * f : 1;
+    raised = f;
     raise(c, f, x, y, w, h);
     if (f > 0) {
       // White shows only on a card with no picture. Just inside the edge, so it never peeks out from behind one
       fill.setColor(0xFFFFFFFF);
       // Only its strength changes, so the blurred edge can be reused from frame to frame
       int strength = Math.round(0xE0 * f);
-      if (store.dark) fill.setAlpha(Math.round(255 * f));
-      else if (Old.NO_SHADOWS) Old.shadow(c, w, h, strength, false); else fill.setShadowLayer(24, 0, 8, strength << 24);     // dark but tight, so it stays off the name below
+      if (Old.NO_SHADOWS) Old.shadow(c, w, h, strength); else fill.setShadowLayer(24, 0, 8, strength << 24);     // dark but tight, so it stays off the name below
       c.drawRoundRect(1, 1, w - 1, h - 1, 15, 15, fill);
       fill.clearShadowLayer();
     }
   }
 
+  static final float GROW = .145f, GROW_BAR = .2f;    // how much larger what's selected gets, and the small apps at the top, where the same share looks like less
   private void raise(Canvas c, float f, float x, float y, float w, float h) {
-    float grow = 1 + (.09f - .05f * dip) * f;
+    float grow = 1 + ((w == BAR ? GROW_BAR : GROW) - .05f * dip) * f;
     c.save();
     c.translate(x + w / 2, y + h / 2);
     c.scale(grow, grow);
     c.translate(-w / 2, -h / 2);
-  }
-
-  /** The soft light around what's selected in dark mode. Drawn before any card near it, so it stays behind them all. */
-  void halo(Canvas c, float f, float x, float y, float w, float h) {
-    if (!store.dark || f <= 0) return;
-    raise(c, f, x, y, w, h);
-    int strength = Math.round(0x82 * f);
-    if (Old.NO_SHADOWS) Old.shadow(c, w, h, strength, true);
-    else {
-      fill.setColor(bg);
-      fill.setShadowLayer(Old.GLOW, 0, 0, strength << 24 | 0xFFFFFF);
-      c.drawRoundRect(1, 1, w - 1, h - 1, 15, 15, fill);
-      fill.clearShadowLayer();
-    }
-    c.restore();
-  }
-
-  // Dims by darkening instead of fading, so nothing behind a card shows through it
-  private static final ColorFilter[] DIM = new ColorFilter[64];
-  private static ColorFilter dim(float light) {
-    int i = Math.round(light * 64);
-    if (i >= 64) return null;
-    if (DIM[i] == null) { int v = i * 255 / 64; DIM[i] = new android.graphics.LightingColorFilter(v << 16 | v << 8 | v, 0); }
-    return DIM[i];
   }
 
   private void app(Canvas c, Cell k, float x, float y, int w, int h, boolean on, String arrows) {
@@ -876,10 +853,12 @@ final class HomeView extends View {
       type(h * .355f, bold, 0xFFFFFFFF, Paint.Align.CENTER);
       c.drawText(arrows, w / 2f, h * .625f, text);
       outline(c, w, h);
+      rim(c, w, h, raised);
+      raised = 0;
     } else appBox(c, k.app, w, h);
     c.restore();
     if (k.name == null) return;      // the slim row is logos only
-    type(30, semi, ink, Paint.Align.LEFT);
+    type(30, semi, title(k.lit), Paint.Align.LEFT);
     write(c, k.name, x, y + h, k.lit);
   }
 
@@ -890,17 +869,26 @@ final class HomeView extends View {
   }
 
   /** A picture at 0,0, or an empty card until it has loaded. One that arrives while its card is showing fades in. */
+  private static final ColorFilter CALM = new android.graphics.LightingColorFilter(0xF2F2F2, 0);     // 5% darker
   private void picture(Canvas c, Pictures.Pic p, float w, float h) {
-    float light = glow;
-    glow = 1;
+    float up = raised;
+    raised = 0;
     float in = p == null ? 0 : p.at == 0 || ease == 1 ? 1 : Math.min(1, (frameAt - p.at) / 140f);
     if (in < 1) { fill.setColor(pill); c.drawRoundRect(0, 0, w, h, 16, 16, fill); }
     if (p == null) return;
     Paint look = p.fill(w, h);
     look.setAlpha(Math.round(255 * Math.max(0, in)));
-    look.setColorFilter(dim(light));
+    look.setColorFilter(store.dark && p.white ? CALM : null);
     c.drawRoundRect(0, 0, w, h, 16, 16, look);
     if (in < 1) still = false; else p.at = 0;
+    rim(c, w, h, up * p.dim * in);
+  }
+
+  /** A thin, faint light edge. In dark mode a dark picture has no visible edge of its own, so when it's selected it's easy to lose. */
+  private void rim(Canvas c, float w, float h, float strength) {
+    if (!store.dark || strength <= 0) return;
+    edge.setColor(Math.round(RIM * strength) << 24 | 0xFFFFFF);
+    c.drawRoundRect(1, 1, w - 1, h - 1, 15, 15, edge);
   }
 
   /** A show's picture at 0,0, or words if it has none. */
@@ -924,7 +912,7 @@ final class HomeView extends View {
     showBox(c, pictures.card(k.show), k.show.face, w.w, w.h, on);
     if (k.show.until != 0) liveTag(c);
     c.restore();
-    type(30, semi, ink, Paint.Align.LEFT);
+    type(30, semi, title(k.lit), Paint.Align.LEFT);
     write(c, k.name, x, y + w.h, k.lit);
     if (k.sub != null) { type(28, medium, soft, Paint.Align.LEFT); c.drawText(k.sub, x, y + w.h + 80 + more(k.name) + DROP * k.lit, text); }
   }
@@ -938,7 +926,7 @@ final class HomeView extends View {
     c.drawText("LIVE", 22, 35, text);
   }
 
-  static final int DROP = 18;    // how far a name moves down to make room for its card when it's selected
+  static final int DROP = 24;    // how far a name moves down to make room for its card when it's selected
   // Every name on the page, kept so the rows can be rebuilt without measuring them all again
   private final Map<String, StaticLayout> names = new LinkedHashMap<String, StaticLayout>(256, .75f, true) {
     @Override protected boolean removeEldestEntry(Map.Entry<String, StaticLayout> e) { return size() > 300; }
@@ -980,6 +968,13 @@ final class HomeView extends View {
 
   /** The height a name needs beyond its first line. */
   static int more(StaticLayout name) { return name.getLineBaseline(name.getLineCount() - 1) - name.getLineBaseline(0); }
+
+  /** The color of a card's name: full strength when it's selected, softer when it isn't, so the selected one stands out. */
+  int title(float lit) {
+    int out = 0xFF;
+    for (int s = 16; s >= 0; s -= 8) { int a = soft >> s & 255, b = ink >> s & 255; out = out << 8 | Math.round(a + (b - a) * lit); }
+    return out;
+  }
 
   /** Writes a name under a card whose bottom edge is at y, with the current type. */
   void write(Canvas c, StaticLayout name, float x, float y, float lit) {

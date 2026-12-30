@@ -30,6 +30,8 @@ final class Pictures {
     final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final BitmapShader shader;
     private float w, h;
+    float dim;               // how much of its rim is too dark to see against black, 0 to 1
+    boolean white;           // a logo on white, which is toned down a little in dark mode
     long at;                 // when it finished loading, if something was waiting to draw it
     Pic(Bitmap b) {
       bitmap = b;
@@ -80,8 +82,41 @@ final class Pictures {
       BitmapFactory.Options o = new BitmapFactory.Options();
       o.inSampleSize = 2;
       Old.quick(o);
+      // Its rim is read from a tiny second copy, because the fast kind above can't be read back cheaply
+      BitmapFactory.Options tiny = new BitmapFactory.Options();
+      tiny.inSampleSize = 16;
+      try (InputStream in = open(name)) { rims.put("show:" + name, dim(BitmapFactory.decodeStream(in, null, tiny))); }
       try (InputStream in = open(name)) { return BitmapFactory.decodeStream(in, null, o); }
     });
+  }
+
+  private final java.util.Map<String, Float> rims = new java.util.concurrent.ConcurrentHashMap<>();
+
+  /** How much of a picture's rim would disappear against dark mode's black: 0 when under a third of it is that dark, 1 from two thirds up. */
+  private static float dim(Bitmap b) {
+    if (b == null) return 0;
+    int dark = 0;
+    for (int p : rim(b)) if (.213f * (p >> 16 & 255) + .715f * (p >> 8 & 255) + .072f * (p & 255) < 48) dark++;
+    return Math.max(0, Math.min(1, (dark / 48f - .33f) / .33f));
+  }
+
+  /** Whether nearly all of a picture's rim is white. */
+  private static boolean white(Bitmap b) {
+    int white = 0;
+    for (int p : rim(b)) if ((p >> 16 & 255) > 235 && (p >> 8 & 255) > 235 && (p & 255) > 235) white++;
+    return white >= 44;
+  }
+
+  /** The colors at 48 places around a picture, just inside its edge. */
+  private static int[] rim(Bitmap b) {
+    int[] out = new int[48];
+    int w = b.getWidth(), h = b.getHeight(), in = Math.max(0, w / 60);
+    for (int i = 0; i < 48; i++) {
+      int far = i / 4 * 2 + 1, side = i % 4;      // twelve places along each side
+      int x = side == 0 ? in : side == 1 ? w - 1 - in : w * far / 24, y = side == 2 ? in : side == 3 ? h - 1 - in : h * far / 24;
+      out[i] = b.getPixel(x, y);
+    }
+    return out;
   }
 
   /** The same picture at full size, for a title's own page. */
@@ -317,9 +352,15 @@ final class Pictures {
       try { b = loader.load(); Speed.add(key.startsWith("app:") ? "load app tile" : "load picture", android.os.SystemClock.uptimeMillis() - began); }
       catch (Exception e) { Speed.count("picture failed"); android.util.Log.w(Store.TAG, "No picture for " + key); }
       final Bitmap got = b;
+      Float rim = rims.remove(key);
+      boolean logo = got != null && (key.startsWith("app:") || key.startsWith("logo:"));
+      final float dim = rim != null ? rim : logo ? dim(got) : 0;
+      final boolean white = logo && white(got);
       main.post(() -> {
         if (got != null) {
           Pic done = new Pic(got);
+          done.dim = dim;
+          done.white = white;
           ready.put(key, done);
           busy.remove(key);
           if (!early.remove(key)) { done.at = android.os.SystemClock.uptimeMillis(); changed.run(); }

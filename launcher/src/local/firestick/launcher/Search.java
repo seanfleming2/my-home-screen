@@ -17,8 +17,8 @@ import java.util.Set;
 final class Search {
   private static final String[] KEYS = "a b c d e f g h i j k l m n o p q r s t u v w x y z 1 2 3 4 5 6 7 8 9 0 Space Delete Clear".split(" ");
   // STEP_Y is for names on one line
-  private static final int WIDE = 36, LEFT = Space.EDGE, BOX_W = 340, BOX_H = 192, STEP_X = BOX_W + Space.L, STEP_Y = BOX_H + 88 + Space.L,
-      GRID_X = 1920 - Space.EDGE - 3 * STEP_X + Space.L, GRID_Y = 232, KEY = 80, OPT_W = 300, OPT_H = 169, OPT_Y = 640, MAX = 60;
+  private static final int WIDE = 36, LEFT = Space.EDGE, BOX_W = 340, BOX_H = 192, STEP_X = BOX_W + Space.XL, STEP_Y = BOX_H + 88 + Space.XL,
+      GRID_X = 1920 - Space.EDGE - 3 * STEP_X + Space.XL, GRID_Y = 232, KEY = 80, OPT_W = 300, OPT_H = 169, OPT_Y = 640, MAX = 60;
 
   private static final class Hit {
     final App app; Title title;       // one or the other
@@ -330,7 +330,7 @@ final class Search {
     }
 
     v.type(36, v.semi, v.ink, Paint.Align.LEFT);
-    c.drawText(v.fit(heading(), 1084), GRID_X, 196, v.text);
+    c.drawText(v.fit(heading(), 1116), GRID_X, 196, v.text);
     if (hits.isEmpty()) {
       if (!checking) { v.type(32, v.medium, v.soft, Paint.Align.LEFT); c.drawText(titles.trouble ? "Check the Fire Stick\u2019s Wi-Fi, then try again." : elsewhere > 0 ? (elsewhere == 1 ? "1 title matches, but none of your apps have it." : elsewhere + " titles match, but none are on your apps.") : "Check the spelling, or try fewer letters.", GRID_X, 260, v.text); }
       return;
@@ -347,8 +347,7 @@ final class Search {
     }
     gridY = v.to(gridY, tops[Math.min(row, last)], .5f);
     c.save();
-    c.clipRect(GRID_X - 40, GRID_Y - Space.M, 1920, 1080);
-    for (int i = 0; i < hits.size(); i++) v.halo(c, hits.get(i).lit, GRID_X + i % 3 * STEP_X, GRID_Y + tops[i / 3] - gridY, BOX_W, BOX_H);
+    c.clipRect(GRID_X - 56, GRID_Y - Space.M, 1920, 1080);
     // The selected one goes last, so its shadow falls on both neighbours
     for (int n = 0; n <= hits.size(); n++) {
       if (n == hits.size() ? !onHits : onHits && n == hit) continue;
@@ -366,7 +365,7 @@ final class Search {
       if (h.app != null) v.appBox(c, h.app, BOX_W, BOX_H);
       else v.showBox(c, h.title.img == null ? null : v.pictures.show(h.title.img), h.title.img == null ? h.title.name : null, BOX_W, BOX_H, h.lit > .5f);
       c.restore();
-      v.type(30, v.semi, v.ink, Paint.Align.LEFT);
+      v.type(30, v.semi, v.title(h.lit), Paint.Align.LEFT);
       v.write(c, h.name, hx, hy + BOX_H, h.lit);
       if (h.title != null) {
         v.type(28, v.medium, v.soft, Paint.Align.LEFT);
@@ -426,18 +425,17 @@ final class Search {
   }
 
   private void options(Canvas c) {
-    // Where each app goes: 28 between neighbours, and more between the two groups
+    // Where each app goes, with more between the two groups
     float[] at = new float[options.size()];
     float x = 0;
     for (int i = 0; i < at.length; i++) {
-      if (i > 0) x += options.get(i).costs() != options.get(i - 1).costs() ? Space.XXL : Space.L;
+      if (i > 0) x += options.get(i).costs() != options.get(i - 1).costs() ? Space.XXL : Space.XL;
       // The first group's heading is wider than one button, so leave it room
       if (i > 0 && options.get(i).costs() && !options.get(i - 1).costs()) x = Math.max(x, 448);
       at[i] = x;
       x += OPT_W;
     }
     optX = v.to(optX, Math.max(0, at[opt] + OPT_W - 1728), .5f);
-    for (int i = 0; i < at.length; i++) v.halo(c, optLit[i], LEFT + at[i] - optX, OPT_Y, OPT_W, OPT_H);
     for (int i = 0; i < at.length; i++) {
       Title.Choice o = options.get(i);
       App a = store.app(o.app);
@@ -451,7 +449,7 @@ final class Search {
       v.lift(c, optLit[i], ox, OPT_Y, OPT_W, OPT_H);
       v.appBox(c, a, OPT_W, OPT_H);
       c.restore();
-      v.type(30, v.semi, v.ink, Paint.Align.LEFT);
+      v.type(30, v.semi, v.title(optLit[i]), Paint.Align.LEFT);
       c.drawText(v.fit(a.name, OPT_W), ox, OPT_Y + OPT_H + 44 + HomeView.DROP * optLit[i], v.text);
       if (!o.how.equals("included")) { v.type(28, v.medium, v.soft, Paint.Align.LEFT); c.drawText(o.label(), ox, OPT_Y + OPT_H + 80 + HomeView.DROP * optLit[i], v.text); }
     }

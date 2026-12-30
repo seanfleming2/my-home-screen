@@ -1,7 +1,0 @@
-<!-- From Gentleface (MIT), see icons-LICENSE.txt. The house is drawn to match. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="42dp" android:height="42dp" android:viewportWidth="16" android:viewportHeight="16">
-  <path android:pathData="M2.5 4.5H8.5M12.5 4.5H13.5" android:strokeColor="#fff" android:strokeWidth="1" android:strokeLineCap="round" android:strokeLineJoin="round"/>
-  <path android:pathData="M2.5 11.5H3.5M7.5 11.5H13.5" android:strokeColor="#fff" android:strokeWidth="1" android:strokeLineCap="round" android:strokeLineJoin="round"/>
-  <path android:pathData="M8.5 4.5a2.0 2.0 0 1 0 4.0 0a2.0 2.0 0 1 0 -4.0 0z" android:strokeColor="#fff" android:strokeWidth="1" android:strokeLineCap="round" android:strokeLineJoin="round"/>
-  <path android:pathData="M3.5 11.5a2.0 2.0 0 1 0 4.0 0a2.0 2.0 0 1 0 -4.0 0z" android:strokeColor="#fff" android:strokeWidth="1" android:strokeLineCap="round" android:strokeLineJoin="round"/>
-</vector>

@@ -44,38 +44,38 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 #top:has(button:hover) .on:not(:hover) span{visibility:hidden}
 #top .on{background:var(--ink);color:var(--bg);transform:scale(1.06)}
 
-.row{position:relative;padding:0 var(--s96);margin-top:var(--s32)}
-.row:has(h2){margin-top:var(--s48)}
+.row{position:relative;padding:0 var(--s96);margin-top:var(--s48)}
+.row:has(h2){margin-top:var(--s64)}
+.slim+.row{margin-top:var(--s32)}
 .row:first-child{margin-top:var(--s24)}
 .row h2{margin:0 0 var(--s24);height:48px;font-size:36px;font-weight:600;line-height:1.2}
-.line{display:flex;align-items:flex-start;gap:var(--s48)}
+.line{display:flex;align-items:flex-start;gap:var(--s64)}
 .clip{flex:1;clip-path:inset(-64px -96px -64px -24px)}
 /* Cards slide under the app's button. Until they do, the first card's shadow needs the room */
 .clip.start,.clip:first-child{clip-path:inset(-64px -96px)}
-.track{display:flex;align-items:flex-start;gap:var(--s32);transition:transform .26s cubic-bezier(.2,.8,.2,1)}
+.track{display:flex;align-items:flex-start;gap:var(--s48);transition:transform .26s cubic-bezier(.2,.8,.2,1)}
 .app,.card{position:relative;flex:none;text-align:left;background:none}
 .app .box{position:relative;width:340px;height:192px;display:grid;place-items:center;border-radius:16px;overflow:hidden;background:var(--c);color:var(--t);font-weight:700;font-size:96px;line-height:1}
 .app .box img{object-fit:contain}
 .app .box::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 2px var(--edge)}
 .app b{display:block;width:340px;margin-top:var(--s16);padding-top:4px;line-height:36px;font-size:30px;font-weight:600;text-wrap:balance}
 .card .box{position:relative;width:340px;height:192px;border-radius:16px;overflow:hidden}
-.recent .box{width:400px;height:225px}
 .slim .app .box{width:144px;height:81px;font-size:40px}
 .slim .app b{display:none}
+.slim .track{gap:var(--s32)}
+.slim .app.on .box{transform:scale(1.2)}
 .slim{margin-bottom:var(--s16)}
 .app[aria-label="YouTube TV"] .box img{transform:scale(1.5)}
 .box{transition:transform .13s cubic-bezier(.2,.8,.2,1),box-shadow .13s,opacity .13s;box-shadow:inset 0 0 0 2px var(--edge)}
-.on .box{transform:scale(1.09);box-shadow:0 8px 29px #000000e0}
-/* A shadow hardly shows in dark mode, so there everything that isn't selected dims, and what is has a soft white glow */
-.dark .box{opacity:.75}
-.dark .on .box{opacity:1;box-shadow:0 0 17px #ffffff82}
+.on .box{transform:scale(1.145);box-shadow:0 8px 29px #000000e0}
 .app.on,.card.on{z-index:1}
-.app b,.app small,.card b,.card small{transition:transform .13s cubic-bezier(.2,.8,.2,1)}
-.on>b,.on>small{transform:translateY(18px)}
+.app b,.app small,.card b,.card small{transition:transform .13s cubic-bezier(.2,.8,.2,1),color .13s}
+.app b,.card b{color:var(--soft)}
+.app.on b,.card.on b{color:var(--ink)}
+.on>b,.on>small{transform:translateY(24px)}
 .box svg,.box img{display:block;width:100%;height:100%;object-fit:cover}
 .card b,.card small{display:block;width:340px}
 .card small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.recent b,.recent small{width:400px}
 .card b{margin-top:var(--s16);padding-top:4px;line-height:36px;font-size:30px;font-weight:600;text-wrap:balance}
 .row .card b:last-child{min-height:76px}
 .card b.cut{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
@@ -109,11 +109,11 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 #letters button{height:80px;border-radius:16px;background:var(--pill);font-size:34px;font-weight:600;transition:transform .08s}
 #letters .wide{grid-column:span 2;font-size:30px}
 #letters .on{background:var(--ink);color:var(--bg);transform:scale(1.08)}
-#found{position:absolute;left:740px;top:160px;width:1084px;bottom:0}
+#found{position:absolute;left:708px;top:160px;width:1116px;bottom:0}
 #found h2{margin:0;height:72px;font-size:36px;font-weight:600;line-height:1.2}
 #found p{margin:0;font-size:32px;color:var(--soft)}
-#window{position:absolute;inset:72px 0 0;clip-path:inset(-24px -40px 0 -40px)}
-#hits{display:grid;grid-template-columns:repeat(3,340px);gap:var(--s32);align-items:start;transition:transform .26s cubic-bezier(.2,.8,.2,1)}
+#window{position:absolute;inset:72px 0 0;clip-path:inset(-24px -56px 0 -56px)}
+#hits{display:grid;grid-template-columns:repeat(3,340px);gap:var(--s48);align-items:start;transition:transform .26s cubic-bezier(.2,.8,.2,1)}
 
 /* One program: what it is, then the apps that have it, included ones first */
 #title{position:absolute;inset:0;visibility:hidden}
@@ -127,7 +127,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 #tinfo p+p{color:var(--soft);font-size:28px;line-height:1.4;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
 #opts{position:absolute;left:var(--s96);top:568px;display:flex;gap:var(--s64);transition:transform .26s cubic-bezier(.2,.8,.2,1)}
 #opts h2{margin:0 0 var(--s24);height:48px;font-size:36px;font-weight:600;line-height:1.2;white-space:nowrap}
-#opts .set{display:flex;align-items:flex-start;gap:var(--s32)}
+#opts .set{display:flex;align-items:flex-start;gap:var(--s48)}
 #opts .box{width:300px;height:169px}
 #opts b,#opts small{display:block;width:300px}
 #opts small{font-size:28px;font-weight:500;color:var(--soft)}
@@ -296,13 +296,13 @@ const flip=()=>{if(cfg.mode==='auto')cfg.flip={dark:!dark(),until:nextChange(Dat
 const MODES={auto:'Automatic',light:'Light',dark:'Dark'};
 const BGS={frosted:'Frosted',plain:'Plain'};
 if(!BGS[cfg.bg])cfg.bg='frosted';
-// Icons from Gentleface, except the house and magnifier, which are drawn to match. MIT license. Copyright (c) 2026 Alexander Kiselev. See icons-LICENSE.txt
-const SLIDERS='<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.001" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5H8.5M12.5 4.5H13.5"></path><circle cy="4.5" cx="10.5" r="2"></circle><path d="M2.5 11.5H3.5M7.5 11.5H13.5"></path><circle cy="11.5" cx="5.5" r="2"></circle></svg>';
-const GEAR='<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.001" stroke-linecap="round" stroke-linejoin="round"><g><path d="M7.5 1.5L8 1.5C8.276 1.5 8.5 1.724 8.5 2L8.5 3.5C9.248 3.636 9.942 3.983 10.5 4.5L12 3.5C12.456 4.098 12.795 4.777 13 5.5L11.5 6.5C11.669 7.156 11.669 7.844 11.5 8.5L13 9.5C12.795 10.223 12.456 10.902 12 11.5L10.5 10.5C9.942 11.017 9.248 11.364 8.5 11.5L8.5 13C8.5 13.276 8.276 13.5 8 13.5L7 13.5C6.724 13.5 6.5 13.276 6.5 13L6.5 11.5C5.752 11.364 5.058 11.017 4.5 10.5L3 11.5C2.544 10.902 2.205 10.223 2 9.5L3.5 8.5C3.331 7.844 3.331 7.156 3.5 6.5L2 5.5C2.205 4.777 2.544 4.098 3 3.5L4.5 4.5C5.058 3.983 5.752 3.636 6.5 3.5L6.5 2C6.5 1.724 6.724 1.5 7 1.5L7.5 1.5Z"></path></g><circle cx="7.5" cy="7.5" r="2"></circle></svg>';
-const HOUSE='<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.001" stroke-linecap="round" stroke-linejoin="round"><path d="M1.500 7.500L7.500 2L13.500 7.500"></path><path d="M3.500 6V12.500C3.500 13.052 3.948 13.500 4.500 13.500H10.500C11.052 13.500 11.500 13.052 11.500 12.500V6"></path><path d="M6 13.500V10C6 9.724 6.224 9.500 6.500 9.500H8.500C8.776 9.500 9 9.724 9 10V13.500"></path></svg>';
-const LENS='<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.001" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="6.5" r="4.5"></circle><path d="M9.8 9.800L13.500 13.500"></path></svg>';
+// Icons from Gentleface, the first four animated. They play once when selected. On the stick the sun also turns into the moon, see Motion.java. MIT license. Copyright (c) 2026 Alexander Kiselev. See icons-LICENSE.txt
+const SLIDERS='<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.001" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5H8.5M12.5 4.5H13.5"><animate attributeName="d" dur="3s" begin="indefinite" keyTimes="0;0.1;0.333;0.5;0.733;1" values="M2.5 4.5H8.5M12.5 4.5H13.5;M2.5 4.5H8.5M12.5 4.5H13.5;M2.5 4.5H3M7 4.5H13.5;M2.5 4.5H3M7 4.5H13.5;M2.5 4.5H8.5M12.5 4.5H13.5;M2.5 4.5H8.5M12.5 4.5H13.5" calcMode="spline" keySplines="0 0 1 1;.6 0 .25 1;0 0 1 1;.6 0 .25 1;0 0 1 1"/></path><circle cy="4.5" cx="10.5" r="2"><animate attributeName="cx" dur="3s" begin="indefinite" keyTimes="0;0.1;0.333;0.5;0.733;1" values="10.5;10.5;5;5;10.5;10.5" calcMode="spline" keySplines="0 0 1 1;.6 0 .25 1;0 0 1 1;.6 0 .25 1;0 0 1 1"/></circle><path d="M2.5 11.5H3.5M7.5 11.5H13.5"><animate attributeName="d" dur="3s" begin="indefinite" keyTimes="0;0.15;0.383;0.55;0.783;1" values="M2.5 11.5H3.5M7.5 11.5H13.5;M2.5 11.5H3.5M7.5 11.5H13.5;M2.5 11.5H8.5M12.5 11.5H13.5;M2.5 11.5H8.5M12.5 11.5H13.5;M2.5 11.5H3.5M7.5 11.5H13.5;M2.5 11.5H3.5M7.5 11.5H13.5" calcMode="spline" keySplines="0 0 1 1;.6 0 .25 1;0 0 1 1;.6 0 .25 1;0 0 1 1"/></path><circle cy="11.5" cx="5.5" r="2"><animate attributeName="cx" dur="3s" begin="indefinite" keyTimes="0;0.15;0.383;0.55;0.783;1" values="5.5;5.5;10.5;10.5;5.5;5.5" calcMode="spline" keySplines="0 0 1 1;.6 0 .25 1;0 0 1 1;.6 0 .25 1;0 0 1 1"/></circle></svg>';
+const GEAR='<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.001" stroke-linecap="round" stroke-linejoin="round"><g><animateTransform attributeName="transform" type="rotate" dur="3s" begin="indefinite" keyTimes="0;0.1;0.133;0.2;0.253;0.34;0.407;0.46;0.547;0.613;0.667;1" values="0 7.5 7.5;0 7.5 7.5;-5 7.5 7.5;66 7.5 7.5;60 7.5 7.5;55 7.5 7.5;126 7.5 7.5;120 7.5 7.5;115 7.5 7.5;186 7.5 7.5;180 7.5 7.5;180 7.5 7.5" calcMode="spline" keySplines="0 0 1 1;.37 0 .63 1;.15 .75 .25 1;.37 0 .63 1;.37 0 .63 1;.15 .75 .25 1;.37 0 .63 1;.37 0 .63 1;.15 .75 .25 1;.37 0 .63 1;0 0 1 1"/><path d="M7.5 1.5L8 1.5C8.276 1.5 8.5 1.724 8.5 2L8.5 3.5C9.248 3.636 9.942 3.983 10.5 4.5L12 3.5C12.456 4.098 12.795 4.777 13 5.5L11.5 6.5C11.669 7.156 11.669 7.844 11.5 8.5L13 9.5C12.795 10.223 12.456 10.902 12 11.5L10.5 10.5C9.942 11.017 9.248 11.364 8.5 11.5L8.5 13C8.5 13.276 8.276 13.5 8 13.5L7 13.5C6.724 13.5 6.5 13.276 6.5 13L6.5 11.5C5.752 11.364 5.058 11.017 4.5 10.5L3 11.5C2.544 10.902 2.205 10.223 2 9.5L3.5 8.5C3.331 7.844 3.331 7.156 3.5 6.5L2 5.5C2.205 4.777 2.544 4.098 3 3.5L4.5 4.5C5.058 3.983 5.752 3.636 6.5 3.5L6.5 2C6.5 1.724 6.724 1.5 7 1.5L7.5 1.5Z"></path></g><circle cx="7.5" cy="7.5" r="2"><animate attributeName="r" dur="3s" begin="indefinite" keyTimes="0;0.133;0.18;0.253;0.34;0.387;0.46;0.547;0.593;0.667;1" values="2;2;1.65;2;2;1.65;2;2;1.65;2;2" calcMode="spline" keySplines="0 0 1 1;.6 0 .9 .4;.37 0 .63 1;0 0 1 1;.6 0 .9 .4;.37 0 .63 1;0 0 1 1;.6 0 .9 .4;.37 0 .63 1;0 0 1 1"/></circle></svg>';
+const HOUSE='<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.001" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 10L2.5 7.5C2.5 6.86 2.754 6.246 3.207 5.793L6.439 2.561C7.025 1.975 7.975 1.975 8.561 2.561L11.793 5.793C12.246 6.246 12.5 6.86 12.5 7.5L12.5 12C12.5 12.828 11.828 13.5 11 13.5L10 13.5C9.724 13.5 9.5 13.276 9.5 13L9.5 10C9.5 9.724 9.276 9.5 9 9.5L6 9.5C5.724 9.5 5.5 9.724 5.5 10L5.5 13C5.5 13.276 5.276 13.5 5 13.5L4 13.5C3.172 13.5 2.5 12.828 2.5 12L2.5 10Z" pathLength="1"><animate attributeName="stroke-dasharray" dur="2.9s" begin="indefinite" keyTimes="0;0.086;0.241;0.242;0.293;0.788;1" values="1.05 2;1.05 2;.05 2;0 2;0 2;1.05 2;1.05 2" calcMode="spline" keySplines="0 0 1 1;.6 0 .9 .4;0 0 1 1;0 0 1 1;.6 0 .25 1;0 0 1 1"/><animate attributeName="stroke-dashoffset" dur="2.9s" begin="indefinite" keyTimes="0;0.086;0.241;0.242;0.293;0.788;1" values="0;0;-1;0;0;0;0" calcMode="spline" keySplines="0 0 1 1;.6 0 .9 .4;0 0 1 1;0 0 1 1;.6 0 .25 1;0 0 1 1"/><animate attributeName="visibility" calcMode="discrete" dur="2.9s" begin="indefinite" keyTimes="0;0.241;0.293" values="visible;hidden;visible"/></path></svg>';
+const LENS='<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.001" stroke-linecap="round" stroke-linejoin="round"><g><animateTransform attributeName="transform" type="translate" dur="3s" begin="indefinite" keyTimes="0;0.1;0.233;0.367;0.5;0.633;0.767;0.867;1" values="0 0;0 0;-1 -1;1 -1;1 1;-1 1;-.6 -.6;0 0;0 0" calcMode="spline" keySplines="0 0 1 1;.37 0 .63 1;.37 0 .63 1;.37 0 .63 1;.37 0 .63 1;.37 0 .63 1;.37 0 .63 1;0 0 1 1"/><circle cx="6.5" cy="6.5" r="5"/><path d="M10.04 10.04L14.5 14.5"></path><path d="M3.5 6.5A3 3 0 0 1 6.5 3.5" visibility="hidden" pathLength="1"><animate attributeName="stroke-dasharray" dur="3s" begin="indefinite" keyTimes="0;0.267;0.4;0.6;0.603;1" values="0 2;0 2;1.05 2;.05 2;0 2;0 2" calcMode="spline" keySplines="0 0 1 1;.15 .75 .25 1;.6 0 .9 .4;0 0 1 1;0 0 1 1"/><animate attributeName="stroke-dashoffset" dur="3s" begin="indefinite" keyTimes="0;0.267;0.4;0.6;0.603;1" values="0;0;0;-1;0;0" calcMode="spline" keySplines="0 0 1 1;.15 .75 .25 1;.6 0 .9 .4;0 0 1 1;0 0 1 1"/><animate attributeName="visibility" calcMode="discrete" dur="3s" begin="indefinite" keyTimes="0;0.267;0.6" values="hidden;visible;hidden"/></path></g></svg>';
 const UP='<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M3.5 7.5L8 3L12.5 7.5"/></svg>';
-const MOON='<svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M5.929 1.744C6 1.862 6.019 1.988 5.985 2.122C5.726 3.149 5.718 4.178 5.962 5.209C6.098 5.784 6.309 6.331 6.594 6.849C6.89 7.387 7.256 7.874 7.691 8.309C8.126 8.744 8.613 9.11 9.151 9.406C9.669 9.691 10.216 9.902 10.791 10.038C11.822 10.282 12.851 10.274 13.878 10.015C13.985 9.988 14.09 9.996 14.192 10.038C14.322 10.093 14.413 10.183 14.465 10.308C14.517 10.434 14.516 10.562 14.462 10.692C14.042 11.699 13.422 12.56 12.6 13.277C12.146 13.672 11.65 14.003 11.112 14.27C10.554 14.547 9.969 14.746 9.358 14.867C8.747 14.988 8.131 15.026 7.51 14.983C6.91 14.941 6.325 14.823 5.756 14.63C4.723 14.281 3.821 13.721 3.05 12.95C2.279 12.179 1.719 11.277 1.37 10.244C1.177 9.675 1.059 9.09 1.017 8.49C0.974 7.869 1.012 7.253 1.133 6.642C1.254 6.031 1.453 5.446 1.73 4.888C1.997 4.35 2.328 3.854 2.723 3.4C3.44 2.578 4.301 1.958 5.308 1.538C5.41 1.496 5.515 1.488 5.622 1.515C5.756 1.549 5.859 1.625 5.929 1.744ZM2.114 6.836C1.907 7.883 1.974 8.912 2.317 9.924C2.616 10.809 3.097 11.582 3.757 12.243C4.418 12.903 5.191 13.384 6.076 13.683C7.088 14.026 8.117 14.093 9.164 13.886C10.212 13.679 11.138 13.224 11.943 12.523C12.4 12.125 12.784 11.674 13.096 11.171C12.252 11.265 11.407 11.211 10.561 11.011C9.897 10.854 9.266 10.611 8.669 10.282C8.047 9.94 7.486 9.518 6.984 9.016C6.482 8.514 6.06 7.953 5.718 7.331C5.389 6.734 5.146 6.103 4.989 5.439C4.789 4.593 4.735 3.748 4.829 2.904C4.326 3.216 3.875 3.6 3.477 4.057C2.776 4.862 2.321 5.788 2.114 6.836Z"/></svg>';
+const MOON='<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.001" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 2C2.787 3.13 1.171 5.94 1.556 8.853C1.942 11.766 4.234 14.058 7.147 14.444C10.06 14.829 12.87 13.213 14 10.5C11.61 11.103 9.08 10.405 7.337 8.663C5.595 6.92 4.897 4.39 5.5 2.001"></path></svg>';
 const SUN='<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.001" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 1.5L7.5 2.5"></path><path d="M12.5 2.5L11.5 3.5"></path><path d="M13.5 7.5L12.5 7.5"></path><path d="M12.5 12.5L11.5 11.5"></path><path d="M7.5 13.5L7.5 12.5"></path><path d="M2.5 12.5L3.5 11.5"></path><path d="M1.5 7.5L2.5 7.5"></path><path d="M2.5 2.5L3.5 3.5"></path><path d="M6.346 4.731C5.093 5.253 4.346 6.552 4.526 7.898C4.707 9.244 5.768 10.301 7.115 10.475C8.461 10.65 9.757 9.898 10.274 8.642C10.736 7.52 10.477 6.23 9.617 5.374C8.757 4.518 7.466 4.264 6.346 4.731"></path></svg>';
 
 // Each top button: its name, its icon, what it does
@@ -328,12 +328,12 @@ function hide(done,then){
 }
 // Where each row is scrolled to. A row slides only as far as it takes to show the selected card and its neighbours
 let slid={}, across=0, landed='';
-const wide=w=>({recent:400,slim:144}[w.id]||340)+32, lead=w=>w.app?1:0;
+const space=w=>w.id==='slim'?32:48, wide=w=>(w.id==='slim'?144:340)+space(w), lead=w=>w.app?1:0;
 function settle(w){
- const n=w.cells.length-lead(w), at=(col[w.id]||0)-lead(w), s=wide(w), room=1728-388*lead(w);
- return slid[w.id]=Math.max(0,Math.min(Math.max((at+2)*s-32-room,Math.min((at-1)*s,slid[w.id]||0)),n*s-32-room));
+ const n=w.cells.length-lead(w), at=(col[w.id]||0)-lead(w), s=wide(w), room=1728-404*lead(w);
+ return slid[w.id]=Math.max(0,Math.min(Math.max((at+2)*s-space(w)-room,Math.min((at-1)*s,slid[w.id]||0)),n*s-space(w)-room));
 }
-const leftOf=(w,j)=>j<lead(w)?96:96+388*lead(w)+(j-lead(w))*wide(w)-(slid[w.id]||0);
+const leftOf=(w,j)=>j<lead(w)?96:96+404*lead(w)+(j-lead(w))*wide(w)-(slid[w.id]||0);
 // To the card straight above or below, keeping to one place across the screen
 function upDown(dy){
  const next=Math.max(-1,Math.min(rows.length-1,r+dy));if(next===r)return;
@@ -500,7 +500,7 @@ function draw(){
  tick();
  shown=dark();stage.className=view+' u-'+base()+(shown?' dark':'');stage.dataset.bg=cfg.bg;document.body.classList.toggle('dark',shown);
  same($('top'),TOP.map(([name,icon])=>`<button tabindex="-1" aria-label="${name()}">${icon()}<span>${name()}</span></button>`).join(''));
- [...$('top').children].forEach((n,k)=>n.classList.toggle('on',view==='home'&&r<0&&k===topI));
+ [...$('top').children].forEach((n,k)=>{const on=view==='home'&&r<0&&k===topI;if(on&&!n.classList.contains('on'))n.querySelectorAll('animate,animateTransform').forEach(a=>a.beginElement());n.classList.toggle('on',on)});
  rows=model();
  r=Math.min(r,rows.length-1);
  same($('rows'),rows.map(rowHtml).join(''));

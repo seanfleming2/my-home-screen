@@ -1,5 +1,5 @@
-<!-- Drawn to match the Gentleface icons -->
+<!-- From Gentleface (MIT), see icons-LICENSE.txt -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="42dp" android:height="42dp" android:viewportWidth="16" android:viewportHeight="16">
-  <path android:pathData="M11 6.500A4.500 4.500 0 1 1 2 6.500A4.500 4.500 0 1 1 11 6.500Z" android:strokeColor="#fff" android:strokeWidth="1" android:strokeLineCap="round" android:strokeLineJoin="round"/>
-  <path android:pathData="M9.800 9.800L13.500 13.500" android:strokeColor="#fff" android:strokeWidth="1" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+  <path android:pathData="M11.5 6.5A5 5 0 1 1 1.5 6.5A5 5 0 1 1 11.5 6.5Z" android:strokeColor="#fff" android:strokeWidth="1" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+  <path android:pathData="M10.04 10.04L14.5 14.5" android:strokeColor="#fff" android:strokeWidth="1" android:strokeLineCap="round" android:strokeLineJoin="round"/>
 </vector>
