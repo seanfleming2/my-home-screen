@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- What Android shows in the moment before the app draws, so it's our own background and not a black or white flash -->
+  <style name="Home" parent="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+    <item name="android:windowBackground">@color/start</item>
+  </style>
+  <color name="start">#15181A</color>
+</resources>

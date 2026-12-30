@@ -1,0 +1,11 @@
+# Your TMDB key, and the app built with it inside
+.env
+launcher/build/
+# Your signing key
+launcher/signing/
+# Fetched artwork and logos, and pictures you add. They belong to their owners, so they stay out of the project
+prototype/data/
+launcher/logo/
+launcher/show/
+logs/
+.DS_Store

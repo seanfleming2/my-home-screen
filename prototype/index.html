@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fire Stick home screen</title>
+<meta name="claude:search" content="A working prototype of a custom TV home screen (launcher) for a Fire TV Stick. The top row holds recently watched shows from every app, and each row below pairs one app's button with featured shows from that app. Move with arrow keys or the on-screen remote, search for a show, see whether it is included or costs extra, reorder or remove app rows, and switch between light and dark mode. Sample shows with drawn placeholder pictures.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{transition:background .2s;margin:0;background:#c9cdd0;color:#16191b;font:500 16px/1.5 "Red Hat Display",system-ui,sans-serif;overflow-x:clip}
+main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:16px}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+
+/* The TV: a fixed 1920 x 1080 canvas scaled to fit */
+#tv{position:relative;overflow:hidden;border-radius:10px;width:min(100%,calc((100vh - 190px)*16/9));min-width:min(100%,560px);aspect-ratio:16/9;background:#fff;outline:0}
+#tv:fullscreen{width:100vw;height:100vh;border-radius:0;background:#000}
+#tv:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+#stage{--bg:#c9ced2;--ink:#16191b;--soft:#353c40;--note:#535c61;--pill:#ffffff73;position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;background:var(--bg);color:var(--ink);font-size:30px;line-height:1.25}
+/* Every gap is one of these. Space.java in the launcher has the same ones, and says what each is for. */
+#stage{--s8:8px;--s16:16px;--s24:24px;--s32:32px;--s48:48px;--s64:64px;--s96:96px;--round:64px}
+#stage{--edge:#0000001a;--veil:#e3e6e9cf;--panel:#f1f3f4e6}
+#stage.dark{--bg:#050506;--ink:#f4f6f7;--soft:#c5ccd0;--note:#a3acb1;--pill:#ffffff2e;--edge:transparent;--veil:#050506e6;--panel:#15181aee}
+/* The selected show's artwork, blurred until it is only color, under a veil that keeps text readable */
+#back{position:absolute;inset:0;overflow:hidden;visibility:hidden}
+[data-bg=frosted] #back{visibility:visible}
+#back img{position:absolute;left:-10%;top:-10%;width:120%;height:120%;object-fit:cover;filter:blur(110px) saturate(1.7);opacity:0;transition:opacity .4s linear}
+#back img.in{opacity:1}
+#back::after{content:"";position:absolute;inset:0;background:var(--veil)}
+#page{position:relative}
+#stage button{padding:0}
+
+#page{position:absolute;inset:0 0 auto;padding-bottom:var(--s48);transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+#head{display:flex;align-items:center;height:136px;padding:24px var(--s96) 0}
+#time{font-size:64px;font-weight:600;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+#date{margin-left:var(--s24);color:var(--soft);padding-top:12px}
+#top{margin-left:auto;display:flex;gap:var(--s16)}
+#top button{position:relative;width:var(--round);height:var(--round);display:grid;place-items:center;border-radius:50%;background:var(--pill);transition:transform .1s,background .1s}
+#top svg{width:40px;height:40px}
+#top span{position:absolute;top:72px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:28px;font-weight:600;color:var(--ink);visibility:hidden}
+#top .on span,#top button:hover span{visibility:visible}
+#top:has(button:hover) .on:not(:hover) span{visibility:hidden}
+#top .on{background:var(--ink);color:var(--bg);transform:scale(1.06)}
+
+.row{position:relative;padding:0 var(--s96);margin-top:var(--s32)}
+.row:has(h2){margin-top:var(--s48)}
+.row:first-child{margin-top:var(--s24)}
+.row h2{margin:0 0 var(--s24);height:48px;font-size:36px;font-weight:600;line-height:1.2}
+.line{display:flex;align-items:flex-start;gap:var(--s48)}
+.clip{flex:1;clip-path:inset(-64px -96px -64px -24px)}
+/* Cards slide under the app's button. Until they do, the first card's shadow needs the room */
+.clip.start,.clip:first-child{clip-path:inset(-64px -96px)}
+.track{display:flex;align-items:flex-start;gap:var(--s32);transition:transform .26s cubic-bezier(.2,.8,.2,1)}
+.app,.card{position:relative;flex:none;text-align:left;background:none}
+.app .box{position:relative;width:340px;height:192px;display:grid;place-items:center;border-radius:16px;overflow:hidden;background:var(--c);color:var(--t);font-weight:700;font-size:96px;line-height:1}
+.app .box img{object-fit:contain}
+.app .box::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 2px var(--edge)}
+.app b{display:block;width:340px;margin-top:var(--s16);padding-top:4px;line-height:36px;font-size:30px;font-weight:600;text-wrap:balance}
+.card .box{position:relative;width:340px;height:192px;border-radius:16px;overflow:hidden}
+.recent .box{width:400px;height:225px}
+.slim .app .box{width:144px;height:81px;font-size:40px}
+.slim .app b{display:none}
+.slim{margin-bottom:var(--s16)}
+.app[aria-label="YouTube TV"] .box img{transform:scale(1.5)}
+.box{transition:transform .13s cubic-bezier(.2,.8,.2,1),box-shadow .13s,opacity .13s;box-shadow:inset 0 0 0 2px var(--edge)}
+.on .box{transform:scale(1.09);box-shadow:0 8px 29px #000000e0}
+/* A shadow hardly shows in dark mode, so there everything that isn't selected dims, and what is has a soft white glow */
+.dark .box{opacity:.75}
+.dark .on .box{opacity:1;box-shadow:0 0 17px #ffffff82}
+.app.on,.card.on{z-index:1}
+.app b,.app small,.card b,.card small{transition:transform .13s cubic-bezier(.2,.8,.2,1)}
+.on>b,.on>small{transform:translateY(18px)}
+.box svg,.box img{display:block;width:100%;height:100%;object-fit:cover}
+.card b,.card small{display:block;width:340px}
+.card small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recent b,.recent small{width:400px}
+.card b{margin-top:var(--s16);padding-top:4px;line-height:36px;font-size:30px;font-weight:600;text-wrap:balance}
+.row .card b:last-child{min-height:76px}
+.card b.cut{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.card small{line-height:32px;font-size:28px;font-weight:500;color:var(--soft)}
+.bar{position:absolute;left:var(--s16);right:var(--s16);bottom:var(--s16);height:8px;border-radius:5px;overflow:hidden;background:#000a}
+.bar i{display:block;height:100%;background:#fff}
+/* The last thing on the page */
+.up{position:relative;width:var(--round);height:var(--round);display:grid;place-items:center;border-radius:50%;background:var(--pill);transition:transform .1s,background .1s}
+.up svg{width:32px;height:32px}
+.up span{position:absolute;left:80px;white-space:nowrap;font-size:28px;font-weight:600;color:var(--ink);visibility:hidden}
+.up.on{background:var(--ink);color:var(--bg);transform:scale(1.06)}
+.up.on span,.up:hover span{visibility:visible}
+.moving .app.on .box{background:#16191b}
+.moving .app.on .box>*{visibility:hidden}
+.moving .app.on .box::before{content:"\2191\2002\2193";position:absolute;inset:0;display:grid;place-content:center;white-space:pre;color:#fff;font-size:68px;line-height:1.15}
+.more.moving .app.on .box::before,.slim.moving .app.on .box::before{content:"\2190\2002\2192"}
+.slim.moving .app.on .box::before{font-size:33px}
+#hint{position:absolute;left:50%;bottom:var(--s48);transform:translateX(-50%);padding:13px var(--s32);border-radius:32px;background:var(--ink);color:var(--bg);font-weight:600;visibility:hidden}
+#hint.show{visibility:visible}
+.panel #hint{left:576px}
+
+/* Search: letters on the left, matches on the right, so results change while the remote stays on the letters */
+#search{position:absolute;inset:0;padding:var(--s48) var(--s96) 0;visibility:hidden}
+.u-search #search{visibility:visible}
+.u-search #page{opacity:0;pointer-events:none;transition:none}
+#ask{display:flex;align-items:center;height:64px;font-size:60px;font-weight:600;letter-spacing:-.5px;white-space:pre}
+#ask svg{flex:none;width:64px;height:64px;margin:0 var(--s16) 0 -6px}
+#ask i{flex:none;width:5px;height:64px;margin:0 6px;border-radius:3px;background:var(--ink)}
+#ask em{font-style:normal;font-weight:500;color:var(--soft)}
+#letters{position:absolute;left:var(--s96);top:232px;width:520px;display:grid;grid-template-columns:repeat(6,1fr);gap:var(--s8)}
+#letters button{height:80px;border-radius:16px;background:var(--pill);font-size:34px;font-weight:600;transition:transform .08s}
+#letters .wide{grid-column:span 2;font-size:30px}
+#letters .on{background:var(--ink);color:var(--bg);transform:scale(1.08)}
+#found{position:absolute;left:740px;top:160px;width:1084px;bottom:0}
+#found h2{margin:0;height:72px;font-size:36px;font-weight:600;line-height:1.2}
+#found p{margin:0;font-size:32px;color:var(--soft)}
+#window{position:absolute;inset:72px 0 0;clip-path:inset(-24px -40px 0 -40px)}
+#hits{display:grid;grid-template-columns:repeat(3,340px);gap:var(--s32);align-items:start;transition:transform .26s cubic-bezier(.2,.8,.2,1)}
+
+/* One program: what it is, then the apps that have it, included ones first */
+#title{position:absolute;inset:0;visibility:hidden}
+.u-title #title{visibility:visible}
+.u-title #search{visibility:hidden}
+.u-title #page{opacity:0;pointer-events:none;transition:none}
+#tpic{position:absolute;left:var(--s96);top:var(--s96);width:720px;height:405px;border-radius:16px;object-fit:cover}
+#tinfo{position:absolute;left:864px;top:var(--s96);width:960px;height:405px;display:flex;flex-direction:column;justify-content:center}
+#tinfo h1{margin:0;font-size:64px;font-weight:600;line-height:1.1;letter-spacing:-1px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-wrap:balance}
+#tinfo p{margin:var(--s16) 0 0}
+#tinfo p+p{color:var(--soft);font-size:28px;line-height:1.4;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+#opts{position:absolute;left:var(--s96);top:568px;display:flex;gap:var(--s64);transition:transform .26s cubic-bezier(.2,.8,.2,1)}
+#opts h2{margin:0 0 var(--s24);height:48px;font-size:36px;font-weight:600;line-height:1.2;white-space:nowrap}
+#opts .set{display:flex;align-items:flex-start;gap:var(--s32)}
+#opts .box{width:300px;height:169px}
+#opts b,#opts small{display:block;width:300px}
+#opts small{font-size:28px;font-weight:500;color:var(--soft)}
+#tother{position:absolute;left:var(--s96);top:932px;margin:0;color:var(--soft)}
+#opts:not(:has(button))+#tother{top:628px}
+
+#panel{position:absolute;right:0;top:0;bottom:0;width:768px;background:var(--panel);backdrop-filter:blur(70px);color:var(--ink);padding:136px 72px var(--s24);transform:translateX(100%);visibility:hidden;transition:transform .22s cubic-bezier(.2,.8,.2,1),visibility 0s .22s}
+.panel #panel{transform:none;visibility:visible;transition-delay:0s}
+#panel button.pback{position:absolute;left:var(--s96);top:var(--s48);width:var(--round);height:var(--round);padding:0;justify-content:center;border-radius:50%;background:var(--pill);transition:transform .1s,background .1s}
+#panel button.pback.on{background:var(--ink);color:var(--bg);transform:scale(1.06)}
+.pback svg{width:32px;height:32px;transform:rotate(-90deg)}
+.pback span{position:absolute;left:80px;font-size:28px;color:var(--ink);visibility:hidden}
+.pback.on span,.pback:hover span{visibility:visible}
+#panel h2{margin:0 var(--s24) var(--s24);font-size:48px;font-weight:600;line-height:56px}
+#panel button{display:flex;width:100%;height:72px;align-items:center;justify-content:space-between;gap:var(--s24);padding:0 var(--s24);border-radius:16px;background:none;text-align:left;font-weight:600;font-size:32px}
+#panel .apart{margin-top:var(--s24)}
+/* Smaller, lighter and dimmer than anything that can be selected */
+#pnote{white-space:pre-line;margin:var(--s24);font-size:24px;line-height:32px;font-weight:400;color:var(--note)}
+#panel i{font-style:normal;font-weight:500}
+#panel .on{background:var(--ink);color:#f4f6f7}
+.dark #panel .on{color:#16191b}
+
+#run{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:0 120px;background:var(--c);color:var(--t);opacity:0;transform:scale(.6);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s,visibility 0s .28s}
+.run #run{opacity:1;transform:none;visibility:visible;transition-delay:0s}
+#run b{font-size:130px;line-height:1.1;font-weight:700}
+#run span{font-size:36px;margin-top:24px}
+
+#bar{width:min(100%,1100px);display:flex;align-items:center;justify-content:space-between;gap:16px 40px;flex-wrap:wrap}
+#bar h1{margin:0;font-size:20px;font-weight:600;line-height:1.3}
+#bar p{margin:4px 0 0;max-width:64ch;font-size:15px;color:#363d41}
+#text{flex:1 1 320px}
+body.dark{background:#3a3f43;color:#f4f6f7;color-scheme:dark}
+body.dark #bar p{color:#d3d8db}
+#credit{font-size:13px}#credit img{height:12px;margin-right:8px;vertical-align:-1px}
+#remote{display:flex;align-items:center;gap:14px;margin:auto;color:#fff}
+#pad{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,44px);border-radius:50%;background:#23282b;overflow:hidden}
+#pad button{background:none;display:grid;place-items:center}
+#pad svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+[data-k=ArrowUp]{grid-area:1/2}[data-k=ArrowLeft]{grid-area:2/1}[data-k=Enter]{grid-area:2/2}[data-k=ArrowRight]{grid-area:2/3}[data-k=ArrowDown]{grid-area:3/2}
+#pad [data-k=Enter]{background:#fff;color:#16191b;border-radius:50%;font-weight:700;font-size:15px}
+#keys{display:grid;gap:4px}
+#keys button{min-height:44px;padding:0 18px;border-radius:22px;background:#23282b;font-weight:600;font-size:15px}
+#keys button:hover,#pad button:hover{background:#40484c}#pad [data-k=Enter]:hover{background:#e8eaec}
+#remote button:focus-visible{outline:3px solid #8fc1ff;outline-offset:-3px}
+#live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(prefers-reduced-motion:reduce){#stage *{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<div id="tv" tabindex="0" role="application" aria-label="TV home screen. Use arrow keys, Enter, Escape and M.">
+<div id="stage" data-bg="frosted">
+<div id="back"></div>
+<div id="page">
+<div id="head"><div id="time"></div><div id="date"></div><div id="top"></div></div>
+<div id="rows"></div>
+</div>
+<div id="search"><div id="ask"></div><div id="letters"></div><div id="found"><h2 id="count"></h2><div id="window"><div id="hits"></div></div></div></div>
+<div id="title"><img id="tpic" alt=""><div id="tinfo"></div><div id="opts"></div><p id="tother"></p></div>
+<div id="hint" role="status"></div>
+<div id="panel"><h2 id="ptitle"></h2><div id="plist"></div><p id="pnote"></p></div>
+<div id="run"><b id="rname"></b><span id="rnote"></span></div>
+</div>
+</div>
+<div id="bar">
+<div id="text"><h1>Fire Stick home screen prototype</h1>
+<p>Arrow keys move, Enter selects, Esc goes back, M opens the menu, H goes home, F fills the screen and / searches. <span id="note">Shows, progress and pictures are placeholders.</span></p><p id="credit" hidden></p></div>
+<div id="remote" aria-label="On-screen remote" role="group">
+<div id="pad">
+<button data-k="ArrowUp" aria-label="Up"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
+<button data-k="ArrowLeft" aria-label="Left"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+<button data-k="Enter">OK</button>
+<button data-k="ArrowRight" aria-label="Right"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+<button data-k="ArrowDown" aria-label="Down"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>
+</div>
+<div id="keys"><button data-k="Escape">Back</button><button data-k="h">Home</button><button data-k="m">Menu</button></div>
+</div>
+</div>
+<div id="live" aria-live="polite"></div>
+</main>
+<!-- Written by scripts/fetch-shows.mjs. Without it the page shows drawn placeholders. -->
+<script src="data/shows.js"></script>
+<!-- Written by scripts/fetch-details.mjs: what each title is and which apps have it -->
+<script src="data/details.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id), stage=$('stage'), tv=$('tv');
+
+// Placeholder pictures: a few drawn scenes, coloured per show. The real launcher loads artwork.
+const pine=(x,y,h)=>`<path d="M${x} ${y-h}l${h*.3} ${h}h-${h*.6}z"/>`;
+const ART={
+ screen:'<rect x="70" y="30" width="200" height="118" rx="10"/><path d="M130 162h80" stroke-width="10" stroke-linecap="round" stroke="#fff" opacity=".8"/><g fill="#fff"><rect x="86" y="48" width="70" height="20" rx="4" opacity=".9"/><rect x="162" y="48" width="92" height="20" rx="4" opacity=".45"/><rect x="86" y="76" width="104" height="20" rx="4" opacity=".45"/><rect x="196" y="76" width="58" height="20" rx="4" opacity=".9"/><rect x="86" y="104" width="50" height="20" rx="4" opacity=".9"/><rect x="142" y="104" width="112" height="20" rx="4" opacity=".45"/></g>',
+ field:'<path d="M0 84h340v108H0z"/><path opacity=".45" d="M0 84V56h40V44h60v12h140V44h60v12h40v28z"/><path fill="none" stroke="#fff" stroke-width="4" opacity=".7" d="M170 84v108M0 86h340M170 112a46 22 0 1 0 .1 0z"/><g fill="#fff"><circle cx="50" cy="26" r="9"/><circle cx="290" cy="26" r="9"/></g>',
+ reel:'<circle cx="170" cy="96" r="66"/><g fill="#fff" opacity=".85"><circle cx="170" cy="58" r="15"/><circle cx="206" cy="84" r="15"/><circle cx="192" cy="126" r="15"/><circle cx="148" cy="126" r="15"/><circle cx="134" cy="84" r="15"/><circle cx="170" cy="98" r="7"/></g><path d="M170 150h170v12H170z"/>',
+ peaks:'<circle cx="246" cy="58" r="24" fill="#fff" opacity=".85"/><path opacity=".45" d="M0 140l80-70 60 50 70-60 130 90v42H0z"/><path d="M0 170l60-44 50 30 70-66 70 62 40-22 50 32v30H0z"/>',
+ city:'<circle cx="80" cy="62" r="30" fill="#fff" opacity=".8"/><path opacity=".45" d="M0 192V110h40V80h36v40h40V60h44v70h40V90h50v40h40V70h50v122z"/><path d="M0 192v-52h54v-30h40v44h50V96h46v60h56v-34h44v28h50v42z"/>',
+ dunes:'<circle cx="96" cy="66" r="28" fill="#fff" opacity=".85"/><path opacity=".45" d="M0 130c90-40 150-30 210 0s90 20 130 0v62H0z"/><path d="M0 172c70-10 120-50 190-44s80 40 150 34v30H0z"/>',
+ sea:'<circle cx="170" cy="108" r="44" fill="#fff" opacity=".85"/><path d="M0 112h340v80H0z"/><path d="M120 138h100M96 154h70M186 154h70M140 170h64" stroke="#fff" stroke-width="4" opacity=".5"/><path d="M262 116h52l-10 16h-32zM286 70v42h-22z" fill="#fff"/>',
+ forest:'<circle cx="250" cy="52" r="22" fill="#fff" opacity=".85"/><g opacity=".45">'+[20,70,124,180,236,290,330].map((x,k)=>pine(x,160,90+k%3*18)).join('')+'</g>'+[0,48,104,210,268,320].map((x,k)=>pine(x,196,96+k%2*34)).join(''),
+ castle:'<circle cx="70" cy="56" r="22" fill="#fff" opacity=".85"/><path opacity=".45" d="M0 150l70-40 80 34 90-50 100 46v52H0z"/><path d="M120 192V104h14V90h14v14h14V56l16-26 16 26v48h14V90h14v14h14V80l14-22 14 22v112z"/>',
+ planet:'<g fill="#fff"><circle cx="40" cy="40" r="3"/><circle cx="96" cy="130" r="2"/><circle cx="290" cy="44" r="3"/><circle cx="312" cy="140" r="2"/><circle cx="70" cy="90" r="2"/></g><circle cx="180" cy="94" r="50"/><ellipse cx="180" cy="94" rx="94" ry="20" fill="none" stroke="#fff" stroke-width="7" opacity=".85" transform="rotate(-16 180 94)"/><path d="M130 94a50 50 0 0 1 98-14z"/>',
+ road:'<circle cx="170" cy="84" r="34" fill="#fff" opacity=".85"/><path opacity=".45" d="M0 96l70-24 60 24h90l50-30 70 30v96H0z"/><path d="M156 96h28l96 96H60z"/><path d="M170 104v12M170 128v18M170 160v26" stroke="#fff" stroke-width="6"/>',
+ house:'<circle cx="276" cy="48" r="20" fill="#fff" opacity=".85"/><path opacity=".45" d="M0 140c80-30 240-30 340 0v52H0z"/><path d="M92 176v-72l-14 0 72-56 72 56h-14v72z"/><path d="M116 118h24v24h-24zM160 118h24v24h-24z" fill="#ffe9a8"/>',
+ hall:'<path opacity=".3" d="M0 0h340v192H0z"/><path opacity=".45" d="M50 28h240v136H50z"/><path opacity=".7" d="M100 56h140v80H100z"/><path fill="#fff" opacity=".9" d="M150 76h40v60h-40z"/><path d="M0 0l150 76M340 0L190 76M0 192l150-56M340 192l-150-56" stroke="#fff" stroke-width="3" opacity=".4"/>',
+ crown:'<circle cx="170" cy="96" r="78" fill="#fff" opacity=".18"/><path d="M104 140l-12-70 40 28 38-52 38 52 40-28-12 70z"/><path fill="#fff" opacity=".85" d="M104 148h132v12H104z"/>',
+ table:'<path fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".75" d="M140 66c-12-14 12-22 0-38M172 66c-12-14 12-22 0-38M204 66c-12-14 12-22 0-38"/><path d="M106 84h132v14h20v14h-20v36a14 14 0 0 1-14 14H120a14 14 0 0 1-14-14v-36H86V98h20z"/>'};
+const art=s=>`<svg viewBox="0 0 340 192" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style="background:linear-gradient(${s.a},${s.b})" fill="${s.f}">${ART[s.art]}</svg>`;
+
+const show=l=>l.map(([title,art,a,b,f])=>({title,art,a,b,f}));
+// Apps with a shows list can be a row. The rest live in More apps.
+const APPS=[
+ {id:'yttv',name:'YouTube TV',c:'#f1f2f3',t:'#d3180f',shows:show([['Live guide','screen','#9c1610','#ef7a5a','#2c0a08'],['Sports','field','#1f7a4a','#a8d98a','#0d3b24'],['News','city','#2a5f96','#b9d6ec','#12304f'],['Recordings','reel','#3b4046','#a3abb2','#14171a'],['Movies','reel','#7a2a4a','#f0a27a','#2c0d1c']])},
+ {id:'netflix',name:'Netflix',c:'#b20a12',t:'#fff',shows:show([['Stranger Things','forest','#5a1220','#e2543f','#240a14'],['Wednesday','castle','#3a4256','#93a0b8','#14161f'],['Bridgerton','house','#7fb2d9','#f3dbe4','#4a6a94'],['Squid Game','hall','#e2467a','#f5a3b8','#0f6a5c'],['The Crown','crown','#7a5a1c','#d8b45c','#3a2508'],['Black Mirror','city','#2a2e33','#8d979e','#0d0f11']])},
+ {id:'max',name:'HBO Max',c:'#16181d',t:'#fff',shows:show([['The Last of Us','city','#5e7f6a','#d9d3a0','#23382c'],['The White Lotus','sea','#f08a5c','#f9d79a','#1c6f80'],['House of the Dragon','castle','#7a1c14','#f0913f','#270a08'],['The Pitt','hall','#2f7f96','#a9dbe2','#12404e'],['Succession','city','#26344a','#b9a27a','#0e1622'],['True Detective','road','#6a6b3c','#d6c98a','#26280f']])},
+ {id:'prime',name:'Prime Video',c:'#0f5fae',t:'#fff',shows:show([['Fallout','dunes','#e0a53a','#f6df9e','#6a4a1a'],['Reacher','road','#3d5f7d','#dfb98a','#1a2a38'],['The Boys','city','#8a1420','#ef6a4a','#26060c'],['The Rings of Power','peaks','#2b6a78','#f0c987','#123039'],['Mr. & Mrs. Smith','house','#334a3e','#b9c9a0','#14231c']])},
+ {id:'disney',name:'Disney+',c:'#123a7c',t:'#fff',shows:show([['Andor','planet','#1c2a3e','#c06a3a','#7a3a22'],['The Mandalorian','dunes','#b5763c','#f4d3a0','#4a2c14'],['Loki','hall','#4a5a1c','#c7a83a','#1f2a0c'],['Bluey','house','#6ab8ea','#d3eefb','#2b5fa0'],['Moon Knight','dunes','#122033','#5f7f9e','#080f1a']])},
+ {id:'appletv',name:'Apple TV',c:'#dfe1e4',t:'#16181d',shows:show([['Severance','hall','#1c5a5c','#b8dcd4','#0b2e30'],['Ted Lasso','sea','#3a86c8','#f6e27a','#1d6a3a'],['Slow Horses','city','#4c5458','#c9b98a','#1c2124'],['Silo','planet','#4a3a24','#c79a54','#1e160a'],['Foundation','planet','#141a3a','#6a5aa8','#c2703a']])},
+ {id:'peacock',name:'Peacock',c:'#f2c230',t:'#201a05',shows:show([['Poker Face','road','#c25a2a','#f5c56a','#4a1c10'],['The Traitors','castle','#1f3a2c','#8aa88a','#0b1812'],['Twisted Metal','road','#4a4a52','#e09a4a','#1a1a1f'],['Bel-Air','house','#d9743c','#f7d79a','#5a2414'],['Ted','table','#6a4426','#d9ab74','#2c190b']])},
+ {id:'paramount',name:'Paramount+',c:'#0a5be0',t:'#fff',shows:show([['Yellowjackets','forest','#7a5a14','#e8c04a','#2a1e06'],['Tulsa King','city','#a8562c','#f3c58a','#3a1a0e'],['Star Trek: Strange New Worlds','planet','#0f1c40','#4a7ac0','#d8a04a'],['Landman','dunes','#b0562a','#f2c27a','#3f1c0c'],['1923','peaks','#6d7f8c','#e6dcc4','#2b353c']])},
+ ...[['youtube','YouTube','#e62117','#fff'],['spotify','Spotify','#17803d','#fff'],['espn','ESPN','#c8102e','#fff'],['store','Appstore','#2b6f8f','#fff'],['tv.pluto.android','Pluto TV','#1b1b1b','#fff200'],['com.roku.web.trc','The Roku Channel','#662d91','#fff'],['com.tubitv.ott','Tubi','#5b00c2','#ff0']].map(([id,name,c,t])=>({id,name,c,t}))];
+const app=id=>APPS.find(a=>a.id===id);
+// Sample watch history: app, show, note, percent watched
+const RECENT=[['max','The Pitt','31 min left',42],['netflix','Black Mirror','12 min left',80],['prime','Fallout','44 min left',24],['peacock','Poker Face','Next episode',0],['max','The White Lotus','20 min left',66],['prime','Reacher','Next episode',0]]
+ .map(([id,title,note,pct])=>({key:id+title,app:app(id),show:app(id).shows.find(s=>s.title===title),note,pct}));
+
+// Real shows, when they have been fetched. Titles come from TMDB, so they are always escaped.
+const esc=t=>String(t).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const LIVE=window.SHOW_DATA, DETAILS=LIVE&&window.SHOW_DETAILS, NOTICE='This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability by JustWatch.';
+const pic=f=>'data/img/'+encodeURIComponent(f);
+if(LIVE){
+ for(const [id,list] of Object.entries(LIVE.apps))if(app(id)&&list.length)app(id).shows=list.map(s=>({id:s.id,title:s.title,img:pic(s.img),link:s.link}));
+ for(const [id,f] of Object.entries(LIVE.icons||{}))if(app(id))app(id).icon='data/icon/'+encodeURIComponent(f);
+ for(const x of RECENT)if(LIVE.samples[x.show.title])x.show={...x.show,img:pic(LIVE.samples[x.show.title]),id:DETAILS?.samples[x.show.title]};
+ $('note').textContent='Shows updated '+new Date(LIVE.fetched).toLocaleDateString('en-US',{month:'long',day:'numeric'})+'. Recently watched and the YouTube TV row are samples'+(DETAILS?', and search covers '+Object.keys(DETAILS.items).length+' titles for now.':'.');
+ $('credit').hidden=false;$('credit').textContent=NOTICE;
+ if(LIVE.logo){const i=new Image();i.src='data/tmdb.svg';i.alt='TMDB';$('credit').prepend(i)}
+}
+
+const FRESH={mode:'auto',flip:null,rows:['yttv','netflix','peacock','max','disney','appletv','prime','paramount'],bg:'frosted',h24:false,sound:'soft',saver:true,wait:5,gone:[],nope:[],order:[],slim:[],hints:0};
+const fresh=()=>JSON.parse(JSON.stringify(FRESH));
+const KEY='firestick-ui-4';
+let cfg=fresh();
+// Earlier versions defaulted to white, so their background choice isn't carried over
+try{const {bg,dark:was,...old}=JSON.parse(localStorage.getItem('firestick-ui-3')||'{}');cfg={...cfg,...old,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
+cfg.rows=cfg.rows.filter(r=>app(r)?.shows);
+// Sounds used to be just on or off
+const STYLES={soft:'Soft',wood:'Wood',glass:'Glass',firetv:'Fire TV',off:'Off'};
+if(!STYLES[cfg.sound])cfg.sound=cfg.sound===false?'off':'soft';
+cfg.gone=[]; // the sample Recently watched row comes back on reload
+const save=()=>{cfg.nope=cfg.nope.filter(x=>!cfg.rows.includes(x));try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch{}};
+// Light and dark follow the sun at home, worked out here from the date, so nothing is looked up online
+const PLACE={name:'New York',lat:40.71,lon:-74.01};
+function sun(t){
+ const d=new Date(t), rad=Math.PI/180, sin=x=>Math.sin(x*rad), cos=x=>Math.cos(x*rad);
+ const j=Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5-10957-PLACE.lon/360;
+ const m=357.5291+.98560028*j, l=m+1.9148*sin(m)+.02*sin(2*m)+.0003*sin(3*m)+282.9372;
+ const noon=j+.0053*sin(m)-.0069*sin(2*l), tilt=Math.asin(sin(l)*sin(23.4397))/rad;
+ const half=Math.acos((sin(-.833)-sin(PLACE.lat)*sin(tilt))/(cos(PLACE.lat)*cos(tilt)))/rad/360;
+ return [noon-half,noon+half].map(x=>(x+10957.5)*864e5);
+}
+const night=(t=Date.now())=>{const [up,down]=sun(t);return t<up||t>=down};
+const nextChange=t=>{const [up,down]=sun(t);return t<up?up:t<down?down:sun(t+864e5)[0]};
+const dark=()=>cfg.mode!=='auto'?cfg.mode==='dark':cfg.flip&&Date.now()<cfg.flip.until?cfg.flip.dark:night();
+// The top button changes it for now. In Automatic, the next sunrise or sunset takes over again.
+const flip=()=>{if(cfg.mode==='auto')cfg.flip={dark:!dark(),until:nextChange(Date.now())};else cfg.mode=dark()?'light':'dark';save()};
+const MODES={auto:'Automatic',light:'Light',dark:'Dark'};
+const BGS={frosted:'Frosted',plain:'Plain'};
+if(!BGS[cfg.bg])cfg.bg='frosted';
+// Icons from Gentleface, except the house and magnifier, which are drawn to match. MIT license. Copyright (c) 2026 Alexander Kiselev. See icons-LICENSE.txt
+const SLIDERS='<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.001" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5H8.5M12.5 4.5H13.5"></path><circle cy="4.5" cx="10.5" r="2"></circle><path d="M2.5 11.5H3.5M7.5 11.5H13.5"></path><circle cy="11.5" cx="5.5" r="2"></circle></svg>';
+const GEAR='<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.001" stroke-linecap="round" stroke-linejoin="round"><g><path d="M7.5 1.5L8 1.5C8.276 1.5 8.5 1.724 8.5 2L8.5 3.5C9.248 3.636 9.942 3.983 10.5 4.5L12 3.5C12.456 4.098 12.795 4.777 13 5.5L11.5 6.5C11.669 7.156 11.669 7.844 11.5 8.5L13 9.5C12.795 10.223 12.456 10.902 12 11.5L10.5 10.5C9.942 11.017 9.248 11.364 8.5 11.5L8.5 13C8.5 13.276 8.276 13.5 8 13.5L7 13.5C6.724 13.5 6.5 13.276 6.5 13L6.5 11.5C5.752 11.364 5.058 11.017 4.5 10.5L3 11.5C2.544 10.902 2.205 10.223 2 9.5L3.5 8.5C3.331 7.844 3.331 7.156 3.5 6.5L2 5.5C2.205 4.777 2.544 4.098 3 3.5L4.5 4.5C5.058 3.983 5.752 3.636 6.5 3.5L6.5 2C6.5 1.724 6.724 1.5 7 1.5L7.5 1.5Z"></path></g><circle cx="7.5" cy="7.5" r="2"></circle></svg>';
+const HOUSE='<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.001" stroke-linecap="round" stroke-linejoin="round"><path d="M1.500 7.500L7.500 2L13.500 7.500"></path><path d="M3.500 6V12.500C3.500 13.052 3.948 13.500 4.500 13.500H10.500C11.052 13.500 11.500 13.052 11.500 12.500V6"></path><path d="M6 13.500V10C6 9.724 6.224 9.500 6.500 9.500H8.500C8.776 9.500 9 9.724 9 10V13.500"></path></svg>';
+const LENS='<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.001" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="6.5" r="4.5"></circle><path d="M9.8 9.800L13.500 13.500"></path></svg>';
+const UP='<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M3.5 7.5L8 3L12.5 7.5"/></svg>';
+const MOON='<svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M5.929 1.744C6 1.862 6.019 1.988 5.985 2.122C5.726 3.149 5.718 4.178 5.962 5.209C6.098 5.784 6.309 6.331 6.594 6.849C6.89 7.387 7.256 7.874 7.691 8.309C8.126 8.744 8.613 9.11 9.151 9.406C9.669 9.691 10.216 9.902 10.791 10.038C11.822 10.282 12.851 10.274 13.878 10.015C13.985 9.988 14.09 9.996 14.192 10.038C14.322 10.093 14.413 10.183 14.465 10.308C14.517 10.434 14.516 10.562 14.462 10.692C14.042 11.699 13.422 12.56 12.6 13.277C12.146 13.672 11.65 14.003 11.112 14.27C10.554 14.547 9.969 14.746 9.358 14.867C8.747 14.988 8.131 15.026 7.51 14.983C6.91 14.941 6.325 14.823 5.756 14.63C4.723 14.281 3.821 13.721 3.05 12.95C2.279 12.179 1.719 11.277 1.37 10.244C1.177 9.675 1.059 9.09 1.017 8.49C0.974 7.869 1.012 7.253 1.133 6.642C1.254 6.031 1.453 5.446 1.73 4.888C1.997 4.35 2.328 3.854 2.723 3.4C3.44 2.578 4.301 1.958 5.308 1.538C5.41 1.496 5.515 1.488 5.622 1.515C5.756 1.549 5.859 1.625 5.929 1.744ZM2.114 6.836C1.907 7.883 1.974 8.912 2.317 9.924C2.616 10.809 3.097 11.582 3.757 12.243C4.418 12.903 5.191 13.384 6.076 13.683C7.088 14.026 8.117 14.093 9.164 13.886C10.212 13.679 11.138 13.224 11.943 12.523C12.4 12.125 12.784 11.674 13.096 11.171C12.252 11.265 11.407 11.211 10.561 11.011C9.897 10.854 9.266 10.611 8.669 10.282C8.047 9.94 7.486 9.518 6.984 9.016C6.482 8.514 6.06 7.953 5.718 7.331C5.389 6.734 5.146 6.103 4.989 5.439C4.789 4.593 4.735 3.748 4.829 2.904C4.326 3.216 3.875 3.6 3.477 4.057C2.776 4.862 2.321 5.788 2.114 6.836Z"/></svg>';
+const SUN='<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.001" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 1.5L7.5 2.5"></path><path d="M12.5 2.5L11.5 3.5"></path><path d="M13.5 7.5L12.5 7.5"></path><path d="M12.5 12.5L11.5 11.5"></path><path d="M7.5 13.5L7.5 12.5"></path><path d="M2.5 12.5L3.5 11.5"></path><path d="M1.5 7.5L2.5 7.5"></path><path d="M2.5 2.5L3.5 3.5"></path><path d="M6.346 4.731C5.093 5.253 4.346 6.552 4.526 7.898C4.707 9.244 5.768 10.301 7.115 10.475C8.461 10.65 9.757 9.898 10.274 8.642C10.736 7.52 10.477 6.23 9.617 5.374C8.757 4.518 7.466 4.264 6.346 4.731"></path></svg>';
+
+// Each top button: its name, its icon, what it does
+const TOP=[[()=>'Search',()=>LENS,()=>openSearch()],
+ [()=>'Customize',()=>SLIDERS,()=>openPanel('look')],
+ [()=>'Fire TV settings',()=>GEAR,()=>run('Fire TV settings','#33393d','#fff','Opens Amazon’s own settings on the real stick.')],
+ [()=>'Amazon home',()=>HOUSE,()=>run('Amazon home','#33393d','#fff','A way back to the stock home screen.')],
+ [()=>dark()?'Light mode':'Dark mode',()=>dark()?SUN:MOON,flip]];
+
+let under='home'; // the main screen, home or search, that a program's page, a panel or an opened app sits on
+let view='home', r=0, topI=0, col={}, panel=null, pi=0, items=[], moving=false; // r is the focused row, -1 is the header
+
+// Apps in the order for More apps, with any that were never moved at the end
+const ordered=(o=cfg.order)=>[...o.map(app).filter(Boolean),...APPS.filter(a=>!o.includes(a.id))];
+// A short message at the bottom. Hiding or removing something adds a way to take it back while the message shows
+let toast='', toastEnds, undo=null, hintDue=true;
+function say(t,ms){toast=t;clearTimeout(toastEnds);toastEnds=setTimeout(()=>{toast='';undo=null;draw()},ms)}
+function hide(done,then){
+ const {rows:was,gone,nope}=cfg, id=rows[r].id, at=col[id];
+ then();save();view='home';
+ say(done+' Press Menu to undo.',6000);
+ undo=()=>{cfg={...cfg,rows:was,gone,nope};save();toast='';undo=null;r=model().findIndex(w=>w.id===id);col[id]=at};
+}
+// Where each row is scrolled to. A row slides only as far as it takes to show the selected card and its neighbours
+let slid={}, across=0, landed='';
+const wide=w=>({recent:400,slim:144}[w.id]||340)+32, lead=w=>w.app?1:0;
+function settle(w){
+ const n=w.cells.length-lead(w), at=(col[w.id]||0)-lead(w), s=wide(w), room=1728-388*lead(w);
+ return slid[w.id]=Math.max(0,Math.min(Math.max((at+2)*s-32-room,Math.min((at-1)*s,slid[w.id]||0)),n*s-32-room));
+}
+const leftOf=(w,j)=>j<lead(w)?96:96+388*lead(w)+(j-lead(w))*wide(w)-(slid[w.id]||0);
+// To the card straight above or below, keeping to one place across the screen
+function upDown(dy){
+ const next=Math.max(-1,Math.min(rows.length-1,r+dy));if(next===r)return;
+ const from=rows[r];
+ if(landed!==from.id+col[from.id])across=leftOf(from,col[from.id]||0);
+ r=next;if(r<0){topI=0;return}
+ const w=rows[r];settle(w);
+ col[w.id]=w.cells.reduce((best,_,j)=>Math.abs(leftOf(w,j)-across)<Math.abs(leftOf(w,best)-across)?j:best,0);
+ // A row with nothing near that place starts a new one, so going on from there never jumps
+ const at=leftOf(w,col[w.id]);if(Math.abs(at-across)>wide(w))across=at;
+ landed=w.id+col[w.id];
+}
+const hasOptions=x=>x.kind!=='top';
+function model(){
+ const rec=RECENT.filter(x=>!cfg.gone.includes(x.key));
+ const slim=ordered(cfg.slim).filter(a=>!cfg.nope.includes(a.id)&&!cfg.nope.includes('slim/'+a.id)); // every app, logos only
+ return [
+  ...(slim.length?[{id:'slim',cls:'slim',cells:slim.map(a=>({kind:'app',app:a}))}]:[]),
+  ...(rec.length?[{id:'recent',cls:'recent',label:'Recently watched',cells:rec.map(x=>({kind:'recent',...x}))}]:[]),
+  ...cfg.rows.map(id=>{const a=app(id);return {id,cls:'',app:a,cells:[{kind:'app',app:a},...a.shows.filter(s=>!cfg.nope.includes(id+s.title)).map(s=>({kind:'show',app:a,show:s}))]}}),
+  {id:'more',cls:'more',label:'More apps',cells:[...ordered().filter(a=>!cfg.rows.includes(a.id)&&!cfg.nope.includes(a.id)).map(a=>({kind:'app',app:a}))]},
+  {id:'top',cls:'last',cells:[{kind:'top',app:{name:'Back to top'}}]}];
+}
+const cellHtml=x=>x.kind==='top'?`<button class="card up" tabindex="-1" aria-label="${x.app.name}">${UP}<span>${x.app.name}</span></button>`:x.show
+ ?`<button class="card" tabindex="-1" style="--c:${x.app.c}"><div class="box">${x.show.img?`<img src="${x.show.img}" alt="">`:art(x.show)}${x.pct?`<div class="bar"><i style="width:${x.pct}%"></i></div>`:''}</div><b>${esc(x.show.title)}</b>${x.note?`<small>${x.kind==='hit'?x.note:x.app.name+', '+x.note.toLowerCase()}</small>`:''}</button>`
+ :`<button class="app" tabindex="-1" aria-label="${x.app.name}" style="--c:${x.app.c};--t:${x.app.t}"><div class="box">${x.app.icon?`<img src="${x.app.icon}" alt="">`:`<span>${x.app.mark||x.app.name[0]}</span>`}</div><b>${x.app.name}</b></button>`;
+const rowHtml=w=>{
+ const cells=w.cells.map(cellHtml), lead=w.app?cells.shift():'';
+ return `<section class="row ${w.cls}">${w.label?`<h2>${w.label}</h2>`:''}<div class="line">${lead}<div class="clip"><div class="track">${cells.join('')}</div></div></div></section>`};
+
+// Search. The real one will ask TMDB; here it looks through the shows already on this page.
+const LETTERS=[...'abcdefghijklmnopqrstuvwxyz1234567890','Space','Delete','Clear'];
+const plain=t=>t.normalize('NFD').replace(/[\u0300-\u036f'’.]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const HOME=new Map(), LINK={}; // the app each title is featured in, and its direct link there
+for(const {app:a,show:s} of [...APPS.flatMap(app=>(app.shows||[]).map(show=>({app,show}))),...RECENT]){
+ const k=s.id||s.title;
+ if(!HOME.has(k)&&(s.img||!LIVE))HOME.set(k,{app:a,show:s});
+ if(s.link)LINK[a.id+k]=s.link;
+}
+const HOW={included:'Available',free:'Free',both:'Rent or buy',rent:'Rent',buy:'Buy'};
+const extra=how=>how!=='included'&&how!=='free';
+// Your apps that have a title: included first, starting with the app it's featured in. YouTube TV goes last, as live TV may not have it on right now.
+// Apps without rules of their own are matched to the listings by name, as the launcher does with anything installed
+const service=n=>n.toLowerCase().replace(/\s*(:| - ).*/,'').replace(/\+/g,'plus').replace(/[^a-z0-9]/g,'').replace(/^the(?=.)/,'').replace(/(?<=.)(tv|video|app)$/,'');
+function choices(id){
+ const place=([a,how])=>(extra(how)?100:how==='free'?50:0)+(a==='yttv'?20:HOME.get(id)?.app.id===a?-1:(cfg.rows.indexOf(a)+20)%20);
+ const all=[...DETAILS.items[id].on.map(([a,how])=>[a,how==='free'&&a!=='youtube'?'included':how]),...APPS.filter(a=>a.id.includes('.')).flatMap(a=>(DETAILS.items[id].services||[]).filter(([n])=>service(n)===service(a.name)).slice(0,1).map(([,how])=>[a.id,how]))];
+ return all.filter(([a,how])=>!extra(how)||!all.some(o=>o[0]===a&&!extra(o[1]))).sort((a,b)=>place(a)-place(b)).map(([a,how])=>({app:app(a),how}));
+}
+function brief(id){
+ const all=choices(id), own=all.filter(o=>!extra(o.how));
+ if(own.length)return own.length>1?`${own.every(o=>o.how==='free')?'Free':'Available'} on ${own.length} apps`:`${HOW[own[0].how]}, ${own[0].app.name}`;
+ return all.length?all.some(o=>o.how!=='buy')?'Rent or buy':'Buy only':'Not on your apps';
+}
+const nth=id=>([...HOME.keys()].indexOf(id)+999)%999; // home screen order, then everything else
+const POOL=DETAILS
+ ?Object.entries(DETAILS.items).sort((a,b)=>nth(a[0])-nth(b[0])).map(([id,d])=>({kind:'hit',id,words:plain(d.title),show:{id,title:d.title,img:pic(d.img)},app:HOME.get(id)?.app||{name:'',c:'#51585c',t:'#fff'},get note(){return brief(id)}}))
+ :[...HOME.values()].map(x=>({kind:'hit',words:plain(x.show.title),...x,note:x.app.name}));
+// One program's page
+let prog=null, oi=0, opts=[];
+function openTitle(id){prog=POOL.find(x=>x.id===id);opts=choices(id);oi=0;view='title'}
+const base=()=>prog?'title':under;
+function drawTitle(){
+ const d=DETAILS.items[prog.id], sets=[['Available on your apps',opts.filter(o=>!extra(o.how))],['Costs extra',opts.filter(o=>extra(o.how))]];
+ if($('tpic').getAttribute('src')!==prog.show.img)$('tpic').src=prog.show.img;
+ same($('tinfo'),`<h1>${esc(d.title)}</h1><p>${esc(d.facts.join(', '))}</p><p>${esc(d.text)}</p>`);
+ let n=0;
+ same($('opts'),sets.filter(x=>x[1].length).map(([name,list])=>`<div><h2>${name}</h2><div class="set">${list.map(o=>cellHtml({kind:'app',app:o.app}).replace('<button',`<button data-n="${n++}"`).replace(/aria-label="[^"]*"/,`aria-label="${o.app.name}, ${HOW[o.how].toLowerCase()}"`).replace('</button>',o.how==='included'?'</button>':`<small>${HOW[o.how]}</small></button>`)).join('')}</div></div>`).join('')||'<h2>Not on your apps</h2>');
+ const own=sets[0][1].length, more=d.other.slice(0,3);
+ $('tother').textContent=own?'':more.length?`${opts.length?'Also':'It’s'} on ${more.join(', ').replace(/, ([^,]*)$/,' and $1')}, which you don’t have.`:opts.length?'':'No way to watch it at home in the US right now.';
+ const all=[...$('opts').querySelectorAll('button')], on=all[oi];
+ all.forEach((b,k)=>b.classList.toggle('on',k===oi));
+ $('opts').style.transform=`translateX(${on?-Math.max(0,on.offsetLeft+300-1728):0}px)`;
+ return on||$('opts');
+}
+let query='', zone='keys', ki=0, hi=0, hits=[];
+let missed=0; // matches left out because none of your apps have them
+function find(){
+ const q=plain(query);missed=0;
+ if(!q){ // Nothing typed yet: the first show from each row, then the second
+  const lists=cfg.rows.map(id=>POOL.filter(x=>x.app.id===id&&!cfg.nope.includes(id+x.show.title))), out=[];
+  for(let n=0;out.length<9&&n<9;n++)for(const l of lists)if(l[n]&&out.length<9)out.push(l[n]);
+  return out;
+ }
+ const rank=w=>w.startsWith(q)?0:(' '+w).includes(' '+q)?1:q.length>2&&w.includes(q)?2:3;
+ const apps=APPS.filter(a=>q.length>1&&rank(plain(a.name))<2).map(a=>({kind:'app',app:a}));
+ return [...apps,...POOL.map(x=>[rank(x.words),x]).filter(x=>x[0]<3&&(!DETAILS||choices(x[1].id).length||!++missed)).sort((a,b)=>a[0]-b[0]).map(x=>x[1])];
+}
+function openSearch(){under=view='search';query='';zone='keys';ki=hi=0;hits=find()}
+function type(k){
+ query=k==='Delete'?query.slice(0,-1):k==='Clear'?'':k==='Space'?(query&&!query.endsWith(' ')?query+' ':query):(query+k).slice(0,28);
+ hi=0;hits=find();
+}
+function searchKey(dx,dy,ok,back){
+ if(zone==='hits'){
+  if(back||(dx<0&&hi%3===0))zone='keys';
+  else if(dx)hi=Math.min(hits.length-1,hi+dx);
+  else if(dy>0){if(Math.floor(hi/3)<Math.floor((hits.length-1)/3))hi=Math.min(hits.length-1,hi+3)}
+  else if(dy<0){if(hi>2)hi-=3}
+  else if(ok){const x=hits[hi];x.id?openTitle(x.id):launch(x)}
+  return;
+ }
+ const last=ki>=36, c=last?(ki-36)*2:ki%6;
+ if(back){view=under='home';if(r<0)topI=0}
+ else if(ok)type(LETTERS[ki]);
+ else if(dx>0&&(last?ki===38:c===5)){if(hits.length)zone='hits'}
+ else if(dx<0?c>0:dx>0)ki+=dx;
+ else if(dy>0&&!last)ki=ki<30?ki+6:36+(c>>1);
+ else if(dy<0&&ki>5)ki=last?30+c:ki-6;
+}
+function drawSearch(){
+ same($('ask'),LENS+(query?esc(query)+'<i></i>':'<i></i><em>Search shows and movies</em>'));
+ same($('letters'),LETTERS.map((k,n)=>`<button tabindex="-1"${n>35?' class="wide"':''}>${k}</button>`).join(''));
+ [...$('letters').children].forEach((n,k)=>n.classList.toggle('on',zone==='keys'&&k===ki));
+ $('count').textContent=!query.trim()?'Featured on your apps':hits.length?hits.length===1?'1 match':hits.length+' matches':missed?'Not on your apps':'No matches';
+ same($('hits'),hits.length?hits.map(cellHtml).join(''):`<p style="grid-column:1/-1">${missed?missed===1?'1 title matches, but none of your apps have it.':missed+' titles match, but none are on your apps.':'Check the spelling, or try fewer letters.'}</p>`);
+ [...$('hits').children].forEach((n,k)=>n.classList.toggle('on',zone==='hits'&&k===hi));
+ // Two rows fit whole, so the last row can always come fully into view
+ const row=Math.min(Math.floor(hi/3),Math.max(0,Math.ceil(hits.length/3)-2));
+ $('hits').style.transform=`translateY(${-($('hits').children[row*3]?.offsetTop||0)}px)`;
+ return zone==='keys'?$('letters').children[ki]:$('hits').children[hi];
+}
+
+function tick(){
+ const d=new Date();
+ $('time').textContent=cfg.h24?d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).replace(/\s?[AP]M/,'');
+ $('date').textContent=d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+}
+const same=(el,html)=>{if(el._h!==html){el.innerHTML=el._h=html}};
+// Widen a square logo to the button's shape by carrying its own edge colors out to the sides
+for(const a of APPS)if(a.icon){const i=new Image();i.onload=()=>{try{
+ // Apple TV's logo has rounded corners of its own, so trim them off first
+ const c=document.createElement('canvas'),x=c.getContext('2d'),n=i.naturalWidth,h=i.naturalHeight,t=a.id==='appletv'?Math.round(n*.09):2;c.width=510;c.height=288;
+ x.drawImage(i,t,t,1,h-2*t,0,0,113,288);x.drawImage(i,n-t-1,t,1,h-2*t,397,0,113,288);x.drawImage(i,t,t,n-2*t,h-2*t,111,0,288,288);
+ a.icon=c.toDataURL();draw()}catch{}};i.src=a.icon}
+
+// The backdrop follows the selected show once the remote rests, so quick scrolling doesn't flash
+let behind='', waiting=0;
+function backdrop(){
+ const cells=prog?[]:under==='search'?hits:r<0?[]:rows[r].cells, x=prog||cells[under==='search'?zone==='hits'?hi:-1:col[rows[r]?.id]];
+ const want=x?.show?.img||cells.find(c=>c.show?.img)?.show.img||behind||rows.flatMap(w=>w.cells).find(c=>c.show?.img)?.show.img;
+ clearTimeout(waiting);
+ if(!want||want===behind)return;
+ waiting=setTimeout(()=>{
+  behind=want;const i=new Image();i.alt='';i.src=want;
+  i.decode().catch(()=>{}).then(()=>{
+   if(behind!==want)return;
+   $('back').append(i);i.offsetWidth;i.classList.add('in');
+   // Keep the old picture until the new one has fully faded in, so plain grey never shows through
+   Promise.all(i.getAnimations().map(a=>a.finished)).then(()=>{while(i.previousSibling)i.previousSibling.remove()},()=>{})});
+ },behind?150:0);
+}
+let rows=[], shown;
+// Names get two lines. A long one is set a little smaller, in ordinary capitals if it was all in capitals, and only then cut short
+const calm=s=>s!==s.toUpperCase()||s===s.toLowerCase()?s:s.toLowerCase().split(' ').map((w,i)=>i&&/^(a|an|and|at|for|in|of|on|or|the|to|with)$/.test(w)?w:w.replace(/(^|[-("])./g,c=>c.toUpperCase())).join(' ');
+function fitName(b){
+ const tall=()=>b.scrollHeight>78;
+ if(!b.offsetHeight||!tall())return;
+ b.textContent=calm(b.textContent);
+ for(const n of [30,28,26]){b.style.fontSize=n+'px';if(!tall())return}
+ b.classList.add('cut');
+}
+function draw(){
+ tick();
+ shown=dark();stage.className=view+' u-'+base()+(shown?' dark':'');stage.dataset.bg=cfg.bg;document.body.classList.toggle('dark',shown);
+ same($('top'),TOP.map(([name,icon])=>`<button tabindex="-1" aria-label="${name()}">${icon()}<span>${name()}</span></button>`).join(''));
+ [...$('top').children].forEach((n,k)=>n.classList.toggle('on',view==='home'&&r<0&&k===topI));
+ rows=model();
+ r=Math.min(r,rows.length-1);
+ same($('rows'),rows.map(rowHtml).join(''));
+ $('rows').querySelectorAll('.card b').forEach(b=>{if(!b.dataset.fit){b.dataset.fit=1;fitName(b)}});
+ let focus=null;
+ [...$('rows').children].forEach((el,k)=>{
+  const w=rows[k], n=w.cells.length, c=col[w.id]=Math.max(0,Math.min(n-1,col[w.id]||0));
+  const cells=el.querySelectorAll('.app,.card');
+  cells.forEach((b,j)=>b.classList.toggle('on',view!=='panel'&&k===r&&j===c));
+  el.classList.toggle('moving',moving&&k===r);
+  if(k===r)focus=cells[c];
+  const x=settle(w);
+  el.querySelector('.track').style.transform=`translateX(${-x}px)`;
+  el.querySelector('.clip').classList.toggle('start',!x);
+ });
+ const el=$('rows').children[Math.max(0,r)];
+ const y=r<=0?0:Math.min(el.offsetTop-390,$('page').offsetHeight-1080);
+ $('page').style.transform=`translateY(${-Math.max(0,y)}px)`;
+ $('hint').textContent=moving?['more','slim'].includes(rows[r].id)?'Left and right to move this app. OK when done.':'Up and down to move this row. OK when done.':toast;
+ $('hint').classList.toggle('show',moving||!!toast);
+ let spot=under==='search'?drawSearch():null;
+ if(prog)spot=drawTitle();
+ backdrop();
+
+ if(view==='panel'){
+  items=[{name:'Back',back:true},...panelItems()];pi=Math.min(pi,items.length-1);
+  $('ptitle').textContent=panel.title;
+  same($('plist'),items.map(x=>x.back?`<button tabindex="-1" class="pback" aria-label="Back">${UP}<span>Back</span></button>`:`<button tabindex="-1"${x.apart?' class="apart"':''}>${x.name}${x.value?`<i>${x.value}</i>`:''}</button>`).join(''));
+  [...$('plist').children].forEach((n,k)=>n.classList.toggle('on',k===pi));
+  const at=t=>cfg.h24?new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}), [up,down]=sun(Date.now());
+  $('pnote').textContent=panel.kind==='rows'?panel.carry?'Up and down to move it. OK when done.':'OK turns a row on or off. To move one, press Menu.':panel.kind==='about'?(LIVE?`Shows update daily, last on ${new Date(LIVE.fetched).toLocaleDateString('en-US',{month:'long',day:'numeric'})}.\n\n${NOTICE}\n\n`:'')+'Screensaver videos are Apple’s, streamed from Apple.\n\nTop right icons are from Gentleface, MIT license. Copyright (c) 2026 Alexander Kiselev.':panel.kind==='clear'?'Empties the top row for good. It fills up again as you watch. To remove just one show, press Menu on it instead.':panel.kind==='saver'?'Plays Apple TV’s videos when this screen sits idle. They stream from Apple, using 2 to 3 GB an hour, and stop after an hour. Any button ends it.':panel.kind==='reset'?'Puts the app rows and More apps back in their original order, brings back hidden items, and returns to automatic light and dark, the frosted background and the 12-hour clock. Recently watched, sounds and the screensaver stay as they are.':panel.kind==='look'&&cfg.mode==='auto'?`Light from ${at(up)} to ${at(down)} in ${PLACE.name}`:'';
+  if(panel.kind==='look'&&cfg.sound==='firetv')$('pnote').textContent+='\n\nFire TV’s own sounds only play on the Fire Stick.';
+ }
+ const on=view==='run'?$('run'):view==='panel'?$('plist').children[pi]:spot?spot:r<0?$('top').children[topI]:focus;
+ const say=((on.ariaLabel||on.innerText)+(prog&&on===spot?'. '+prog.show.title:on===spot&&zone==='keys'?'. '+(query?query+', ':'')+$('count').textContent:'')).replace(/\s+/g,' ').trim();
+ if($('live').textContent!==say)$('live').textContent=say;
+}
+
+const mins=n=>n===1?'1 minute':n+' minutes';
+function panelItems(){
+ if(panel.kind==='look'){
+  const turn=(k,o)=>d=>{cfg[k]=o[(o.indexOf(cfg[k])+d+o.length)%o.length];save()};
+  return [
+   {name:'Appearance',value:MODES[cfg.mode],turn:d=>{cfg.flip=null;turn('mode',Object.keys(MODES))(d)}},
+   {name:'Background',value:BGS[cfg.bg],turn:turn('bg',Object.keys(BGS))},
+   {name:'Clock',value:cfg.h24?'24 hour':'12 hour',turn:turn('h24',[false,true])},
+   {name:'Sounds',apart:true,value:STYLES[cfg.sound],turn:turn('sound',Object.keys(STYLES))},
+   {name:'Screensaver',value:cfg.saver?'After '+mins(cfg.wait):'Off',go(){openPanel('saver')}},
+   {name:'App rows',apart:true,go(){openPanel('rows')}},
+   {name:'About and reset',go(){openPanel('about')}}];
+ }
+ if(panel.kind==='saver'){
+  const turn=(k,o)=>d=>{cfg[k]=o[(o.indexOf(cfg[k])+d+o.length)%o.length];save()};
+  return [{name:'Screensaver',value:cfg.saver?'On':'Off',turn:turn('saver',[true,false])},
+   ...(cfg.saver?[{name:'Start after',value:mins(cfg.wait),turn:turn('wait',[1,2,3,5,10,15,30])},
+   {name:'Start now',apart:true,go(){run('Screensaver','#000','#fff','Apple TV’s videos play here on the Fire Stick. Press Back to return.')}}]:[])];
+ }
+ if(panel.kind==='about')return [
+  ...(cfg.nope.length?[{name:'Bring back hidden items',value:String(cfg.nope.length),go(){cfg.nope=[];pi=1;save();say('Hidden items are back.',3500)}}]:[]),
+  ...(RECENT.some(x=>!cfg.gone.includes(x.key))?[{name:'Clear Recently watched',go(){openPanel('clear')}}]:[]),
+  {name:'Reset layout and colors',go(){openPanel('reset')}}];
+ // These start on the harmless answer, so pressing OK twice by accident changes nothing
+ if(panel.kind==='clear')return [{name:'Keep it',go(){press('Escape')}},{name:'Clear',go(){cfg.gone=RECENT.map(x=>x.key);save();say('Recently watched is cleared.',3500);press('Escape')}}];
+ if(panel.kind==='reset')return [{name:'Keep my settings',go(){press('Escape')}},
+  {name:'Reset',go(){const {mode,flip,rows,bg,h24,nope,order,slim}=fresh();cfg={...cfg,mode,flip,rows,bg,h24,nope,order,slim};col={};save();say('Layout and colors are reset.',3500);press('Escape')}}];
+ if(panel.kind==='rows'){
+  // Rows in the order they appear on screen, then the ones that are off. The list stays put while the panel is open
+  panel.order||=[...cfg.rows,...APPS.filter(a=>a.shows&&!cfg.rows.includes(a.id)).map(a=>a.id)];
+  return panel.order.map((id,k)=>{const on=cfg.rows.includes(id);
+   const go=()=>{cfg.rows=panel.order.filter(x=>x===id?!on:cfg.rows.includes(x));save()};
+   return {name:app(id).name,value:panel.carry&&k===pi-1?'\u2191 \u2193':on?'On':'Off',go,turn:go}});
+ }
+ const x=panel.cell, id=x.app.id;
+ const open={name:'Open',go(){view='home';launch(x)}}, where=DETAILS?.items[x.show?.id]?[{name:'Where to watch',go(){openTitle(x.show.id)}}]:[];
+ if(x.kind==='recent')return [open,...where,{name:'Remove from this row',apart:true,go(){hide('Removed.',()=>{cfg.gone=[...cfg.gone,x.key]})}}];
+ if(x.kind==='show')return [open,...where,{name:'Don’t show this again',apart:true,go(){hide('Hidden.',()=>{cfg.nope=[...cfg.nope,id+x.show.title]})}}];
+ if(rows[r].id==='slim')return [open,...(rows[r].cells.length>1?[{name:'Move app',go(){view='home';moving=true}}]:[]),{name:'Hide from this row',apart:true,go(){hide('Hidden.',()=>{cfg.nope=[...cfg.nope,'slim/'+id]})}}];
+ const isRow=cfg.rows.includes(id);
+ return [open,
+  ...(isRow?[{name:'Move row',go(){view='home';moving=true}},{name:'Remove row',apart:true,go(){hide('Row removed.',()=>{cfg.rows=cfg.rows.filter(v=>v!==id)})}}]:[]),
+  ...(!isRow&&x.app.shows?[{name:'Give it a row',go(){cfg.rows=[...cfg.rows,id];save();view='home'}}]:[]),
+  ...(!isRow?[...(rows[r].cells.length>1?[{name:'Move app',go(){view='home';moving=true}}]:[]),{name:'Hide this app',apart:true,go(){hide('Hidden.',()=>{cfg.nope=[...cfg.nope,id]})}}]:[])];
+}
+function openPanel(kind,cell){toast='';undo=null;panel={kind,cell,from:view==='panel'?{panel,pi}:null,title:cell?(cell.show||{title:cell.app.name}).title:{rows:'App rows',about:'About and reset',clear:'Clear Recently watched?',saver:'Screensaver',reset:'Reset layout and colors?'}[kind]||'Customize'};view='panel';pi=1} // 0 is the Back button
+let ranFrom='home';
+function run(name,c,t,note){ranFrom=view;view='run';$('run').style.cssText=`--c:${c};--t:${t}`;$('rname').textContent=name;$('rnote').textContent=note}
+function launch(x){
+ if(x.kind==='top'){r=0;col={};return}
+ const a=x.app;
+ run(x.show?x.show.title:a.name,a.c,a.t,x.show?`${x.kind!=='hit'?a.name+' opens here.':extra(x.how||'included')?`You’d ${HOW[x.how].toLowerCase()} it in ${a.name}, which shows the price.`:x.show.link?a.name+' opens straight to this title.':a.id==='prime'?'Prime Video opens its own search for this title.':a.name+' opens to its home screen.'} Press Back to return.`:'The real app opens here. Press Back to return.');
+}
+
+// The same sounds as the Fire Stick app, made by scripts/make-sounds.mjs
+const SOUND={};
+for(const s of ['soft','wood','glass'])for(const n of ['move','ok','back'])(SOUND[s+n]=new Audio(`sound/${s}/${n}.wav`)).preload='auto';
+let movedAt=0;
+function play(name){
+ if(!SOUND[cfg.sound+name]||name==='move'&&Date.now()-movedAt<70)return;
+ if(name==='move')movedAt=Date.now();
+ SOUND[cfg.sound+name].cloneNode().play().catch(()=>{}); // browsers stay silent until the page has been clicked or typed on
+}
+const onBack=()=>view==='panel'&&items[pi]?.back;
+const place=()=>JSON.stringify([panel?.carry,view,r,topI,col,pi,oi,zone,ki,hi,query,moving,cfg]);
+function key(k){
+ if(k==='Enter'&&onBack())k='Escape';
+ const was=place(), style=cfg.sound, open=view==='panel';
+ press(k);
+ const name=k==='Enter'?'ok':k==='Escape'||k==='Backspace'?'back':k==='m'?open&&view!=='panel'?'back':'ok':k==='h'?'':'move';
+ if(name&&(k==='Enter'||place()!==was))play(cfg.sound!==style?'ok':name);
+}
+function press(k){
+ const dx=k==='ArrowRight'?1:k==='ArrowLeft'?-1:0, dy=k==='ArrowDown'?1:k==='ArrowUp'?-1:0;
+ const ok=k==='Enter', back=k==='Escape'||k==='Backspace', menu=k==='m';
+ if(k==='h'){view=under='home';prog=null;moving=false;r=0;col={}}
+ else if(view==='run'){if(back)view=ranFrom==='panel'?'panel':base()}
+ else if(view==='title'){
+  if(back){prog=null;view=under}
+  else if(dx)oi=Math.max(0,Math.min(opts.length-1,oi+dx));
+  else if(ok&&opts[oi]){const {app:a,how}=opts[oi];launch({kind:'hit',app:a,how,show:{title:prog.show.title,link:LINK[a.id+prog.id]}})}
+ }
+ else if(view==='search')searchKey(dx,dy,ok,back);
+ else if(view==='panel'){
+  const it=items[pi];
+  if(panel.carry){ // moving a row in App rows
+   const o=panel.order, a=pi-1, b=a+dy;
+   if(ok||back||menu)panel.carry=false;
+   else if(dy&&b>=0&&b<o.length){[o[a],o[b]]=[o[b],o[a]];pi+=dy;const on=cfg.rows;cfg.rows=o.filter(x=>on.includes(x));save()}
+  }
+  else if(menu&&panel.kind==='rows'&&pi)panel.carry=true;
+  else if(back&&panel.from){pi=panel.from.pi;panel=panel.from.panel} // one step up, to the same place in Customize
+  else if(back||menu)view=base();
+  else if(dy)pi=Math.max(0,Math.min(items.length-1,pi+dy));
+  else if(it.turn&&(dx||ok))it.turn(dx||1);
+  else if(ok)it.go();
+ }
+ else if(moving&&['more','slim'].includes(rows[r].id)){
+  const w=rows[r], key=w.id==='slim'?'slim':'order', a=col[w.id], b=a+dx;
+  if(ok||back||menu)moving=false;
+  else if(dx&&b>=0&&b<w.cells.length){
+   const o=cfg[key]=ordered(cfg[key]).map(x=>x.id), i=o.indexOf(w.cells[a].app.id), j=o.indexOf(w.cells[b].app.id);
+   [o[i],o[j]]=[o[j],o[i]];col[w.id]=b;save()}
+ }
+ else if(moving){
+  const id=rows[r].id, a=cfg.rows.indexOf(id), b=a+dy;
+  if(ok||back||menu)moving=false;
+  else if(dy&&b>=0&&b<cfg.rows.length){[cfg.rows[a],cfg.rows[b]]=[cfg.rows[b],cfg.rows[a]];r+=dy;save()}
+ }
+ else if(menu&&undo)undo();
+ else if(r<0){
+  if(dx)topI=Math.max(0,Math.min(TOP.length-1,topI+dx));
+  else if(ok)TOP[topI][2]();
+  else if(dy>0||back)r=0;
+ }
+ else{
+  const w=rows[r], x=w.cells[col[w.id]];
+  if(dx)col[w.id]=Math.max(0,Math.min(w.cells.length-1,col[w.id]+dx));
+  else if(dy)upDown(dy);
+  else if(ok)launch(x);
+  else if(menu&&hasOptions(x)){cfg.hints=2;save();openPanel('cell',x)}
+  else if(back){if(col[w.id])col[w.id]=0;else r=0}
+  // On the Fire Stick, holding OK does the same and the hint says so
+  const to=rows[r];
+  if((dx||dy)&&hintDue&&cfg.hints<2&&!toast&&hasOptions(to.cells[Math.min(col[to.id]||0,to.cells.length-1)])){hintDue=false;cfg.hints++;save();say('Press Menu for options',5000)}
+ }
+ draw();
+}
+
+const KEYS=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter','Escape','Backspace','m','h'];
+addEventListener('keydown',e=>{
+ if(e.metaKey||e.ctrlKey||e.altKey)return;
+ const k=e.key.length===1?e.key.toLowerCase():e.key;
+ if(k==='Enter'&&e.target.closest('#remote'))return;
+ if(view==='search'&&(e.key.length===1||k==='Backspace')){ // Typing on a real keyboard: Enter then opens the best match
+  e.preventDefault();const c=k==='Backspace'?'Delete':k===' '?'Space':k;
+  if(c.length>1||/[a-z0-9]/.test(c)){type(c);zone=query&&hits.length?'hits':'keys';draw()}
+  return;
+ }
+ if(k==='f'){document.fullscreenElement?document.exitFullscreen():tv.requestFullscreen?.().catch(()=>{});return}
+ if(k==='/'){e.preventDefault();if(view==='home'&&!moving){openSearch();draw()}return}
+ // In the side panel these change a setting, so holding one shouldn't race through the choices
+ if(e.repeat&&view==='panel'&&(k==='ArrowLeft'||k==='ArrowRight'))return e.preventDefault();
+ if(KEYS.includes(k)){e.preventDefault();key(k)}
+});
+$('remote').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){key(b.dataset.k);if(e.detail)b.blur()}});
+// Mouse or touch straight on the screen: focus the item, then select it
+stage.addEventListener('click',e=>{
+ if(view==='run')return key('Escape');
+ const b=e.target.closest('button');if(!b||moving)return;
+ const at=[...b.parentNode.children].indexOf(b);
+ if(b.closest('#panel'))pi=at;
+ else if(view==='panel')return key('Escape');
+ else if(b.closest('#letters')){zone='keys';ki=at}
+ else if(b.closest('#opts'))oi=+b.dataset.n;
+ else if(b.closest('#hits')){zone='hits';hi=at}
+ // A click on a top button does its job without leaving the button highlighted
+ else if(b.closest('#top')){TOP[at][2]();if(r<0)r=0;return draw()}
+ else{const s=b.closest('.row');r=[...$('rows').children].indexOf(s);col[rows[r].id]=[...s.querySelectorAll('.app,.card')].indexOf(b)}
+ key('Enter');
+});
+
+const fit=()=>{const s=Math.min(tv.clientWidth/1920,tv.clientHeight/1080);stage.style.transform=`translate(${(tv.clientWidth-1920*s)/2}px,${(tv.clientHeight-1080*s)/2}px) scale(${s})`};
+const watch=new ResizeObserver(fit);watch.observe(tv);fit();
+draw();setInterval(()=>shown===dark()?tick():draw(),5000);
+}
+</script>
+</body>
+</html>

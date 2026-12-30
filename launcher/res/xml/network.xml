@@ -1,0 +1,7 @@
+<!-- Apple signs its video server with its own certificate, which Android doesn't know. It is trusted for that one address and nothing else. -->
+<network-security-config>
+  <domain-config>
+    <domain includeSubdomains="false">sylvan.apple.com</domain>
+    <trust-anchors><certificates src="@raw/apple_root"/></trust-anchors>
+  </domain-config>
+</network-security-config>

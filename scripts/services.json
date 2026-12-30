@@ -1,0 +1,9 @@
+{
+  "netflix": {"names": ["^netflix(?!kids)"], "network": "213"},
+  "peacock": {"names": ["^peacock"], "network": "3353"},
+  "max": {"names": ["^(hbo)?max"], "network": "49|3186"},
+  "disney": {"names": ["^disneyplus$"], "network": "2739"},
+  "appletv": {"names": ["^appletvplus$", "^appletv$"], "network": "2552"},
+  "prime": {"names": ["^(amazon)?primevideo(withads)?$"], "network": "1024"},
+  "paramount": {"names": ["^paramountplus"], "network": "4330"}
+}

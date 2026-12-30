@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.firestick.launcher">
+  <uses-sdk android:minSdkVersion="25" android:targetSdkVersion="30"/>
+  <!-- For search: TMDB for titles and pictures, Wikidata for direct links -->
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <!-- Only used for the YouTube TV row, and only once allowed on the TV -->
+  <uses-permission android:name="android.permission.READ_TV_LISTINGS"/>
+  <!-- To open our screen when an older stick restarts -->
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+  <uses-feature android:name="android.software.leanback" android:required="false"/>
+  <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
+  <queries>
+    <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent>
+    <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
+    <package android:name="com.amazon.tv.livetv"/>
+  </queries>
+  <application android:label="@string/app_name" android:icon="@drawable/icon" android:banner="@drawable/banner"
+    android:theme="@style/Home" android:allowBackup="false"
+    android:networkSecurityConfig="@xml/network">
+    <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:stateNotNeeded="true"
+      android:screenOrientation="landscape" android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|fontScale|locale|layoutDirection">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+      </intent-filter>
+    </activity>
+    <!-- Off until it is switched on in the stick's accessibility settings -->
+    <service android:name=".HomeService" android:label="@string/home_service" android:exported="true"
+      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+      <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
+      <meta-data android:name="android.accessibilityservice" android:resource="@xml/home_service"/>
+    </service>
+    <!-- Off until notification access is given. Lets the YouTube TV row and Recently watched know what was on -->
+    <service android:name=".AccessService" android:label="@string/app_name" android:exported="true"
+      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
+    </service>
+    <receiver android:name=".Startup" android:exported="false">
+      <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter>
+    </receiver>
+  </application>
+</manifest>
